@@ -72,7 +72,9 @@ export interface ServerConfig {
     | "zoko"
     | "vidfast"
     | "xpass"
-    | "vidora";
+    | "vidora"
+    | "vidlink"
+    | "cipher";
   headers?: Record<string, string>;
   quality?: string;
   /**
@@ -111,9 +113,23 @@ const SERVERS: ServerConfig[] = [
     mediaTypes: ["anime"],
   },
 
-  // ── Interstellar (Vidfast, server=1) ──
+  // ── Olympus (Vidlink, own) ──
+  // { sourceId, stream: { captions: [{ url, language, type: "srt" }], playlist },
+  //   combinedPlaylistUrl, encrypted }
+  // Playback uses combinedPlaylistUrl (HLS m3u8, CORS *) per owner request.
   {
-    name: "Interstellar",
+    name: "Olympus",
+    base: "/api/ext/vidlink",
+    path: "/api/ext/vidlink/api/movie/{id}?data=en",
+    tvPath: "/api/ext/vidlink/api/tv/{id}/{season}/{episode}?data=en",
+    responseType: "vidlink",
+    timeout: 15000,
+    mediaTypes: ["movie", "show"],
+  },
+
+  // ── Zeus (Vidfast, server=1) ──
+  {
+    name: "Zeus",
     base: "/api/ext/vidfast",
     path: "/api/ext/vidfast/api/movie/{id}?server=1&worker=1&data=en",
     tvPath:
@@ -123,9 +139,37 @@ const SERVERS: ServerConfig[] = [
     mediaTypes: ["movie", "show"],
   },
 
-  // ── Nova (Vidfast, server=2) ──
+  // ── Ares (Movy, server=miami) ──
   {
-    name: "Nova",
+    name: "Ares",
+    base: "/api/ext/movy",
+    path: "/api/ext/movy/api/movie/{id}?server=miami&worker=1&data=en",
+    tvPath:
+      "/api/ext/movy/api/tv/{id}/{season}/{episode}?server=miami&worker=1&data=en",
+    responseType: "lordflix",
+    timeout: 15000,
+    mediaTypes: ["movie", "show"],
+  },
+
+  // ── Chimera [Multi] (Vidrift resolver) ──
+  // { url, source, servers: [{ name, type, url, direct, subtitles: [{ code, lang, label, url }] }], resolvedFrom }
+  // Owner request: play ONLY the servers[] entry named "BigBang" (HLS + its
+  // subs); the Orion · * entries are relative proxied paths needing a
+  // referer — ignored. Handled by the "cipher" adapter.
+  {
+    name: "Chimera [Multi]",
+    base: "/api/ext/cipher",
+    path: "/api/ext/cipher/api/movie/{id}?worker=1&data=en",
+    tvPath:
+      "/api/ext/cipher/api/tv/{id}/{season}/{episode}?worker=1&data=en",
+    responseType: "cipher",
+    timeout: 15000,
+    mediaTypes: ["movie", "show"],
+  },
+
+  // ── Triton (Vidfast, server=2) ──
+  {
+    name: "Triton",
     base: "/api/ext/vidfast",
     path: "/api/ext/vidfast/api/movie/{id}?server=2&worker=1&data=en",
     tvPath:
@@ -135,9 +179,9 @@ const SERVERS: ServerConfig[] = [
     mediaTypes: ["movie", "show"],
   },
 
-  // ── Pulsar (XPass, server=1) ──
+  // ── Helios (XPass, server=1) ──
   {
-    name: "Pulsar",
+    name: "Helios",
     base: "/api/ext/xpass",
     path: "/api/ext/xpass/movie/{id}?server=1&worker=1&data=en",
     tvPath:
@@ -147,21 +191,22 @@ const SERVERS: ServerConfig[] = [
     mediaTypes: ["movie", "show"],
   },
 
-  // ── Andromeda (Vidnest) ──
+  // ── Hermes (Cinetaro CDN — atlantic embek) ──
   {
-    name: "Andromeda",
-    base: "/api/ext/nest",
-    path: "/api/ext/nest/api/movie/{id}?data=en",
-    tvPath: "/api/ext/nest/api/tv/{id}/{season}/{episode}?data=en",
-    responseType: "vidnest",
+    name: "Hermes",
+    base: "/api/ext/cinetarocdn",
+    path: "/api/ext/cinetarocdn/api/embek?tmdb_id={id}&type=movie&worker=1&data=en",
+    tvPath:
+      "/api/ext/cinetarocdn/api/embek?tmdb_id={id}&type=tv&season={season}&episode={episode}&worker=1&data=en",
+    responseType: "qualities",
     quality: "1080p",
     timeout: 15000,
     mediaTypes: ["movie", "show"],
   },
 
-  // ── Orion (VidRock, server=orion) ──
+  // ── Talos (VidRock, server=orion — HLS multi-quality) ──
   {
-    name: "Orion",
+    name: "Talos",
     base: "/api/ext/vidrock",
     path: "/api/ext/vidrock/api/movie/{id}?server=orion&worker=1&data=en",
     tvPath:
@@ -172,76 +217,27 @@ const SERVERS: ServerConfig[] = [
     mediaTypes: ["movie", "show"],
   },
 
-  // ── Cosmo (Movy, server=miami) ──
+  // ── Hydra (Vidnest) ──
   {
-    name: "Cosmo",
-    base: "/api/ext/movy",
-    path: "/api/ext/movy/api/movie/{id}?server=miami&worker=1&data=en",
-    tvPath:
-      "/api/ext/movy/api/tv/{id}/{season}/{episode}?server=miami&worker=1&data=en",
-    responseType: "sources",
+    name: "Hydra",
+    base: "/api/ext/nest",
+    path: "/api/ext/nest/api/movie/{id}?data=en",
+    tvPath: "/api/ext/nest/api/tv/{id}/{season}/{episode}?data=en",
+    responseType: "vidnest",
+    quality: "1080p",
     timeout: 15000,
     mediaTypes: ["movie", "show"],
   },
 
-  // ── Quasar (Vidora / movies-api) ──
+  // ── Athena (Vidora / movies-api) ──
   // { result, type, title, tmdb_id, sources: [{ file_code, url (m3u8), source, tracks: [{ label, file (vtt) }] }] }
   {
-    name: "Quasar",
+    name: "Athena",
     base: "/api/ext/vidora",
     path: "/api/ext/vidora/api/movie/{id}?worker=1&data=en",
     tvPath:
       "/api/ext/vidora/api/tv/{id}/{season}/{episode}?worker=1&data=en",
     responseType: "vidora",
-    timeout: 15000,
-    mediaTypes: ["movie", "show"],
-  },
-
-  // ── Stellar (Lordflix, server=Lisbon) ──
-  {
-    name: "Stellar",
-    base: "/api/ext/lordflix",
-    path: "/api/ext/lordflix/api/movie/{id}?server=Lisbon&worker=1&data=en",
-    tvPath:
-      "/api/ext/lordflix/api/tv/{id}/{season}/{episode}?server=Lisbon&worker=1&data=en",
-    responseType: "lordflix",
-    timeout: 15000,
-    mediaTypes: ["movie", "show"],
-  },
-
-  // ── Nebula (Lordflix, server=nebula) ──
-  {
-    name: "Nebula",
-    base: "/api/ext/lordflix",
-    path: "/api/ext/lordflix/api/movie/{id}?server=nebula&worker=1&data=en",
-    tvPath:
-      "/api/ext/lordflix/api/tv/{id}/{season}/{episode}?server=nebula&worker=1&data=en",
-    responseType: "lordflix",
-    timeout: 15000,
-    mediaTypes: ["movie", "show"],
-  },
-
-  // ── Apollo (Lordflix, server=Scout) ──
-  {
-    name: "Apollo",
-    base: "/api/ext/lordflix",
-    path: "/api/ext/lordflix/api/movie/{id}?server=Scout&worker=1&data=en",
-    tvPath:
-      "/api/ext/lordflix/api/tv/{id}/{season}/{episode}?server=Scout&worker=1&data=en",
-    responseType: "lordflix",
-    timeout: 15000,
-    mediaTypes: ["movie", "show"],
-  },
-
-  // ── Zenith (Cinetaro CDN — atlantic embek) ──
-  {
-    name: "Zenith",
-    base: "/api/ext/cinetarocdn",
-    path: "/api/ext/cinetarocdn/api/embek?tmdb_id={id}&type=movie",
-    tvPath:
-      "/api/ext/cinetarocdn/api/embek?tmdb_id={id}&type=tv&season={season}&episode={episode}",
-    responseType: "qualities",
-    quality: "1080p",
     timeout: 15000,
     mediaTypes: ["movie", "show"],
   },

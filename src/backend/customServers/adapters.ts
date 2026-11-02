@@ -1094,6 +1094,90 @@ function adaptVidora(json: any): NormalizedStream | undefined {
   return undefined;
 }
 
+/**
+ * `vidlink` — Vidlink (own deployment, Olympus).
+ * Response shape (owner-documented):
+ *   {
+ *     sourceId,
+ *     stream: { captions: [{ url, language, type: "srt" }], playlist },
+ *     combinedPlaylistUrl,   // HLS m3u8, CORS * — preferred playback URL
+ *     encrypted
+ *   }
+ * Owner request: play combinedPlaylistUrl. The upstream resolver can also
+ * answer { error: "vidlink.pro returned 429 ..." } when rate-limited —
+ * treated as a miss so the player auto-switches to the next server.
+ */
+function adaptVidlink(json: any): NormalizedStream | undefined {
+  if (!json || typeof json !== "object" || json.error) return undefined;
+
+  const url =
+    (looksLikeUrl(json.combinedPlaylistUrl) && json.combinedPlaylistUrl) ||
+    (looksLikeUrl(json.playlist) && json.playlist) ||
+    (looksLikeUrl(json?.stream?.playlist) && json.stream.playlist) ||
+    (looksLikeUrl(json.url) && json.url) ||
+    undefined;
+  if (!url) return undefined;
+
+  const rawCaps = Array.isArray(json?.stream?.captions)
+    ? json.stream.captions
+    : Array.isArray(json.captions)
+      ? json.captions
+      : [];
+  const captions: NormalizedCaption[] = rawCaps
+    .map((c: any, i: number): NormalizedCaption | undefined => {
+      if (!looksLikeUrl(c?.url) && !looksLikeUrl(c?.file)) return undefined;
+      return {
+        id: `vidlink-cap-${i}`,
+        language: String(c?.language ?? c?.lang ?? "und"),
+        url: c.url ?? c.file,
+        display: c?.label ?? c?.language,
+      };
+    })
+    .filter((c: any): c is NormalizedCaption => !!c);
+
+  return hlsFromUrl(url, { captions, label: "Vidlink" });
+}
+
+/**
+ * `cipher` — Vidrift resolver (Chimera [Multi]).
+ * Response shape (probed live):
+ *   {
+ *     url, source: "bigbang",
+ *     servers: [{ name: "BigBang", type: "hls", url, direct, proxy,
+ *                 referer, expiresAt,
+ *                 subtitles: [{ code, lang, label, url }] }],
+ *     resolvedFrom
+ *   }
+ * Owner request: play ONLY the servers[] entry named "BigBang" (HLS + its
+ * subtitles). Other entries (e.g. "Orion · *") are relative proxied paths
+ * that need a Referer header — ignored.
+ */
+function adaptCipher(json: any): NormalizedStream | undefined {
+  if (!json || typeof json !== "object" || json.error) return undefined;
+
+  const servers: any[] = Array.isArray(json.servers) ? json.servers : [];
+  const big = servers.find(
+    (s) => s?.name === "BigBang" && looksLikeUrl(s?.url),
+  );
+  if (!big) return undefined;
+
+  const subtitles: any[] = Array.isArray(big.subtitles) ? big.subtitles : [];
+  const captions: NormalizedCaption[] = subtitles
+    .map((t: any, i: number): NormalizedCaption | undefined => {
+      const u = t?.url ?? t?.file;
+      if (!looksLikeUrl(u)) return undefined;
+      return {
+        id: `cipher-cap-${i}`,
+        language: String(t?.lang ?? t?.code ?? "und"),
+        url: u,
+        display: t?.label ?? t?.lang,
+      };
+    })
+    .filter((c: any): c is NormalizedCaption => !!c);
+
+  return hlsFromUrl(big.url, { captions, label: "Cipher · BigBang" });
+}
+
 /* ------------------------------------------------------------------ */
 /*  dispatcher                                                         */
 /* ------------------------------------------------------------------ */
@@ -1144,6 +1228,10 @@ export function adaptResponse(
       return adaptXpass(body);
     case "vidora":
       return adaptVidora(body);
+    case "vidlink":
+      return adaptVidlink(body);
+    case "cipher":
+      return adaptCipher(body);
     default:
       // Unknown responseType — try a series of fallbacks.
       return (

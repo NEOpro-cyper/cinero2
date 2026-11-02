@@ -58,7 +58,9 @@ export interface ServerConfig {
     | "movinight"
     | "xpass"
     | "vidfast"
-    | "vidora";
+    | "vidora"
+    | "vidlink"
+    | "cipher";
   headers?: Record<string, string>;
   quality?: string;
 }
@@ -82,7 +84,7 @@ const SERVERS: ServerConfig[] = [
   //   responseType: "stream",
   // },
 
-  // ── NEW: Pacific (server=1) ──
+  // ── Pacific (server=1) ──
   // {
   //   name: "Pacific",
   //   base: "https://dulo.speedoflight.buzz",
@@ -94,7 +96,7 @@ const SERVERS: ServerConfig[] = [
   //   timeout: 15000,
   // },
 
-  // ── NEW: Orion (server=2) ──
+  // ── Orion-dulo (server=2) ──
   // {
   //   name: "Orion",
   //   base: "https://dulo.speedoflight.buzz",
@@ -106,7 +108,7 @@ const SERVERS: ServerConfig[] = [
   //   timeout: 15000,
   // },
 
-  // ── NEW: Nova (server=3) ──
+  // ── Nova-dulo (server=3) ──
   // {
   //   name: "Nova",
   //   base: "https://dulo.speedoflight.buzz",
@@ -118,7 +120,7 @@ const SERVERS: ServerConfig[] = [
   //   timeout: 15000,
   // },
 
-  // ── NEW: Hable (Vidrift) ──
+  // ── Hable (Vidrift) ──
   // {
   //   name: "Hable",
   //   base: "https://w7ooimb6vul9vcus77l7yf68.45.43.92.254.sslip.io",
@@ -128,9 +130,22 @@ const SERVERS: ServerConfig[] = [
   //   timeout: 15000,
   // },
 
-  // ── NEW: Vidfast vRapid (server=1) ──
+  // ── Olympus (Vidlink, own) ──
+  // { sourceId, stream: { captions: [{ url, language, type: "srt" }], playlist }, combinedPlaylistUrl, encrypted }
+  // Playback uses combinedPlaylistUrl (HLS m3u8, CORS *) per owner request
   {
-    name: "Interstellar",
+    name: "Olympus",
+    base: "https://vidlink-own.45.43.92.254.sslip.io",
+    path: "https://vidlink-own.45.43.92.254.sslip.io/api/movie/{id}?data=en",
+    tvPath:
+      "https://vidlink-own.45.43.92.254.sslip.io/api/tv/{id}/{season}/{episode}?data=en",
+    responseType: "vidlink",
+    timeout: 15000,
+  },
+
+  // ── Zeus (Vidfast, server=1) ──
+  {
+    name: "Zeus",
     base: "https://vidfast.45.43.92.254.sslip.io",
     path: "https://vidfast.45.43.92.254.sslip.io/api/movie/{id}?server=1&worker=1&data=en",
     tvPath:
@@ -139,9 +154,34 @@ const SERVERS: ServerConfig[] = [
     timeout: 15000,
   },
 
-  // ── NEW: Vidfast vBlaze (server=2) ──
+  // ── Ares (Movy, server=miami) ──
   {
-    name: "Nova",
+    name: "Ares",
+    base: "https://movy-bz.45.43.92.254.sslip.io",
+    path: "https://movy-bz.45.43.92.254.sslip.io/api/movie/{id}?server=miami&worker=1&data=en",
+    tvPath:
+      "https://movy-bz.45.43.92.254.sslip.io/api/tv/{id}/{season}/{episode}?server=miami&worker=1&data=en",
+    responseType: "lordflix",
+    timeout: 15000,
+  },
+
+  // ── Chimera [Multi] (Vidrift resolver) ──
+  // { url, source, servers: [{ name, type, url, direct, subtitles: [{ code, lang, label, url }] }], resolvedFrom }
+  // Owner request: play ONLY the servers[] entry named "BigBang" (HLS + its subs);
+  // the Orion · * entries are relative proxied paths needing a referer — ignored.
+  {
+    name: "Chimera [Multi]",
+    base: "https://w7ooimb6vul9vcus77l7yf68.45.43.92.254.sslip.io",
+    path: "https://w7ooimb6vul9vcus77l7yf68.45.43.92.254.sslip.io/api/movie/{id}?worker=1&data=en",
+    tvPath:
+      "https://w7ooimb6vul9vcus77l7yf68.45.43.92.254.sslip.io/api/tv/{id}/{season}/{episode}?worker=1&data=en",
+    responseType: "cipher",
+    timeout: 15000,
+  },
+
+  // ── Triton (Vidfast, server=2) ──
+  {
+    name: "Triton",
     base: "https://vidfast.45.43.92.254.sslip.io",
     path: "https://vidfast.45.43.92.254.sslip.io/api/movie/{id}?server=2&worker=1&data=en",
     tvPath:
@@ -150,7 +190,7 @@ const SERVERS: ServerConfig[] = [
     timeout: 15000,
   },
 
-  // ── NEW: Aether Serv-2 ──
+  // ── Aether Serv-2 (Meriton) ──
   // {
   //   name: "Meriton",
   //   base: "https://aether-api.45.43.92.254.sslip.io",
@@ -160,9 +200,9 @@ const SERVERS: ServerConfig[] = [
   //   timeout: 15000,
   // },
 
-  // ── NEW: XPass ──
+  // ── Helios (XPass, server=1) ──
   {
-    name: "Pulsar",
+    name: "Helios",
     base: "https://xpass-api.45.43.92.254.sslip.io",
     path: "https://xpass-api.45.43.92.254.sslip.io/movie/{id}?server=1&worker=1&data=en",
     tvPath:
@@ -171,32 +211,21 @@ const SERVERS: ServerConfig[] = [
     timeout: 15000,
   },
 
-  // ── NEW: Vidnest ──
+  // ── Hermes (Cinetaro CDN — atlantic embek) ──
   {
-    name: "Andromeda",
-    base: "https://upwvbg9nirhd0qn76tid7ces.45.43.92.254.sslip.io",
-    path: "https://upwvbg9nirhd0qn76tid7ces.45.43.92.254.sslip.io/api/movie/{id}?data=en",
+    name: "Hermes",
+    base: "https://atlantic.speedoflight.buzz",
+    path: "https://atlantic.speedoflight.buzz/api/embek?tmdb_id={id}&type=movie&worker=1&data=en",
     tvPath:
-      "https://upwvbg9nirhd0qn76tid7ces.45.43.92.254.sslip.io/api/tv/{id}/{season}/{episode}?data=en",
-    responseType: "vidnest",
+      "https://atlantic.speedoflight.buzz/api/embek?tmdb_id={id}&type=tv&season={season}&episode={episode}&worker=1&data=en",
+    responseType: "qualities",
     quality: "1080p",
     timeout: 15000,
   },
 
-  // ── NEW: VidRock Atlas (MP4 multi-quality) ──
-  // {
-  //   name: "Luna",
-  //   base: "https://vidrock.speedoflight.buzz",
-  //   path: "https://vidrock.speedoflight.buzz/api/movie/{id}?server=luna&worker=1",
-  //   tvPath: "https://vidrock.speedoflight.buzz/api/tv/{id}/{season}/{episode}?server=luna&worker=1",
-  //   responseType: "sources",
-  //   quality: "1080p",
-  //   timeout: 15000,
-  // },
-
-  // ── NEW: VidRock Atlas (HLS multi-quality) ──
+  // ── Talos (VidRock, server=orion — HLS multi-quality) ──
   {
-    name: "Orion",
+    name: "Talos",
     base: "https://vidrock.speedoflight.buzz",
     path: "https://vidrock.speedoflight.buzz/api/movie/{id}?server=orion&worker=1&data=en",
     tvPath:
@@ -206,21 +235,33 @@ const SERVERS: ServerConfig[] = [
     timeout: 15000,
   },
 
-  // ── NEW: Miami (Movy) ──
+  // ── Hydra (Vidnest) ──
   {
-    name: "Cosmo",
-    base: "https://movy-bz.45.43.92.254.sslip.io",
-    path: "https://movy-bz.45.43.92.254.sslip.io/api/movie/{id}?server=miami&worker=1&data=en",
+    name: "Hydra",
+    base: "https://upwvbg9nirhd0qn76tid7ces.45.43.92.254.sslip.io",
+    path: "https://upwvbg9nirhd0qn76tid7ces.45.43.92.254.sslip.io/api/movie/{id}?data=en",
     tvPath:
-      "https://movy-bz.45.43.92.254.sslip.io/api/tv/{id}/{season}/{episode}?server=miami&worker=1&data=en",
-    responseType: "lordflix",
+      "https://upwvbg9nirhd0qn76tid7ces.45.43.92.254.sslip.io/api/tv/{id}/{season}/{episode}?data=en",
+    responseType: "vidnest",
+    quality: "1080p",
     timeout: 15000,
   },
 
-  // ── NEW: Vidora (Movies API) ──
+  // ── Timethi (VidRock, server=atlas — MP4 multi-quality) ──
+  // {
+  //   name: "Timethi",
+  //   base: "https://vidrock.speedoflight.buzz",
+  //   path: "https://vidrock.speedoflight.buzz/api/movie/{id}?server=atlas&worker=1&data=en",
+  //   tvPath: "https://vidrock.speedoflight.buzz/api/tv/{id}/{season}/{episode}?server=atlas&worker=1&data=en",
+  //   responseType: "sources",
+  //   quality: "1080p",
+  //   timeout: 15000,
+  // },
+
+  // ── Athena (Vidora / movies-api) ──
   // { result, type, title, tmdb_id, sources: [{ file_code, url (m3u8), source, tracks: [{ label, file (vtt) }] }] }
   {
-    name: "Quasar",
+    name: "Athena",
     base: "https://movies-api.45.43.92.254.sslip.io",
     path: "https://movies-api.45.43.92.254.sslip.io/api/movie/{id}?worker=1&data=en",
     tvPath:
@@ -229,52 +270,37 @@ const SERVERS: ServerConfig[] = [
     timeout: 15000,
   },
 
-  // ── NEW: Lordflix (default) ──
-  {
-    name: "Stellar",
-    base: "https://lordflix.speedoflight.buzz",
-    path: "https://lordflix.speedoflight.buzz/api/movie/{id}?server=Lisbon&worker=1&data=en",
-    tvPath:
-      "https://lordflix.speedoflight.buzz/api/tv/{id}/{season}/{episode}?server=Lisbon&worker=1&data=en",
-    responseType: "lordflix",
-    timeout: 15000,
-  },
+  // ── Cosmic (Lordflix, server=Lisbon) ──
+  // {
+  //   name: "Cosmic",
+  //   base: "https://lordflix.speedoflight.buzz",
+  //   path: "https://lordflix.speedoflight.buzz/api/movie/{id}?server=Lisbon&worker=1&data=en",
+  //   tvPath: "https://lordflix.speedoflight.buzz/api/tv/{id}/{season}/{episode}?server=Lisbon&worker=1&data=en",
+  //   responseType: "lordflix",
+  //   timeout: 15000,
+  // },
 
-  // ── NEW: Lordflix (default) ──
-  {
-    name: "Nebula",
-    base: "https://lordflix.speedoflight.buzz",
-    path: "https://lordflix.speedoflight.buzz/api/movie/{id}?server=nebula&worker=1&data=en",
-    tvPath:
-      "https://lordflix.speedoflight.buzz/api/tv/{id}/{season}/{episode}?server=nebula&worker=1&data=en",
-    responseType: "lordflix",
-    timeout: 15000,
-  },
+  // ── Nebula (Lordflix, server=nebula) ──
+  // {
+  //   name: "Nebula",
+  //   base: "https://lordflix.speedoflight.buzz",
+  //   path: "https://lordflix.speedoflight.buzz/api/movie/{id}?server=nebula&worker=1",
+  //   tvPath: "https://lordflix.speedoflight.buzz/api/tv/{id}/{season}/{episode}?server=nebula&worker=1",
+  //   responseType: "lordflix",
+  //   timeout: 15000,
+  // },
 
-  // ── NEW: Lordflix (server=1 & worker=1) ──
-  {
-    name: "Apollo",
-    base: "https://lordflix.speedoflight.buzz",
-    path: "https://lordflix.speedoflight.buzz/api/movie/{id}?server=Scout&worker=1&data=en",
-    tvPath:
-      "https://lordflix.speedoflight.buzz/api/tv/{id}/{season}/{episode}?server=Scout&worker=1&data=en",
-    responseType: "lordflix",
-    timeout: 15000,
-  },
+  // ── Steler (Lordflix, server=Scout) ──
+  // {
+  //   name: "Steler",
+  //   base: "https://lordflix.speedoflight.buzz",
+  //   path: "https://lordflix.speedoflight.buzz/api/movie/{id}?server=Scout&worker=1&data=en",
+  //   tvPath: "https://lordflix.speedoflight.buzz/api/tv/{id}/{season}/{episode}?server=Scout&worker=1&data=en",
+  //   responseType: "lordflix",
+  //   timeout: 15000,
+  // },
 
-  // ── NEW: CDN Cinetaro ──
-  {
-    name: "Zenith",
-    base: "https://atlantic.speedoflight.buzz",
-    path: "https://atlantic.speedoflight.buzz/api/embek?tmdb_id={id}&type=movie",
-    tvPath:
-      "https://atlantic.speedoflight.buzz/api/embek?tmdb_id={id}&type=tv&season={season}&episode={episode}",
-    responseType: "qualities",
-    quality: "1080p",
-    timeout: 15000,
-  },
-
-  // ── NEW: Kuro (Bingr Proxy API) ──
+  // ── Kuro (Bingr Proxy API) ──
   // {
   //   name: "Kuro",
   //   base: "https://r420jyawtqacmm8bfuychtuv.45.43.92.254.sslip.io",
@@ -285,7 +311,7 @@ const SERVERS: ServerConfig[] = [
   //   timeout: 15000,
   // },
 
-  // ── NEW: Aether Serv-3 (Tiki) ──
+  // ── Tiki (Aether Serv-3) ──
   // {
   //   name: "Tiki",
   //   base: "https://aether-api.45.43.92.254.sslip.io",
@@ -295,7 +321,7 @@ const SERVERS: ServerConfig[] = [
   //   timeout: 15000,
   // },
 
-  // ── NEW: Popcorn (OpStream API v2) ──
+  // ── Popins (Popcorn / OpStream API v2) ──
   // {
   //   name: "Popins",
   //   base: "https://popcorn.speedoflight.buzz/api",
@@ -305,7 +331,7 @@ const SERVERS: ServerConfig[] = [
   //   timeout: 15000,
   // },
 
-  // ── NEW: Armor (OpStream API v2) ──
+  // ── Armor (OpStream API v2) ──
   // {
   //   name: "Armor",
   //   base: "https://opstream.speedoflight.buzz/api",
@@ -315,7 +341,7 @@ const SERVERS: ServerConfig[] = [
   //   timeout: 15000,
   // },
 
-  // ── NEW: MovieNest ──
+  // ── MovieNest ──
   // {
   //   name: "MNest",
   //   base: "https://movienesttmdb.45.43.92.254.sslip.io",
@@ -325,7 +351,7 @@ const SERVERS: ServerConfig[] = [
   //   timeout: 12000,
   // },
 
-  // ── NEW: 3rParty ──
+  // ── Multi (3rParty) ──
   // {
   //   name: "Multi",
   //   base: "https://3rparty.45.43.92.254.sslip.io",
@@ -335,7 +361,7 @@ const SERVERS: ServerConfig[] = [
   //   timeout: 12000,
   // },
 
-  // ── NEW: CDN Cinetaro ──
+  // ── 4K-CDN ──
   // {
   //   name: "4K-CDN",
   //   base: "https://ombaaac9lhg997s2xgpk9yd3.45.43.92.254.sslip.io",
