@@ -91,6 +91,9 @@ const STREAMING_PROXY_ROUTES = [
   // Zoko — anime streaming via MAL id: /api/mal/{sub|dub}/{id}/{episode}
   // (streaming only — anime METADATA always comes from AniList directly)
   { prefix: "/api/ext/zoko/",        upstream: process.env.ZOKO_UPSTREAM        || "https://zoko.speedoflight.buzz" },
+  // Anivexa — Kronos (/watch/anikoto/...) + Nyx (/watch/reanime/...)
+  // anime servers (AniList IDs, sub/dub, worker-proxied URLs)
+  { prefix: "/api/ext/anivexa/",     upstream: process.env.ANIVEXA_UPSTREAM     || "https://anivexa.45.43.92.254.sslip.io" },
 //  { prefix: "/api/ext/hable/",       upstream: process.env.HABLE_UPSTREAM       || "https://w7ooimb6vul9vcus77l7yf68.45.43.92.254.sslip.io" },
   { prefix: "/api/ext/nest/",        upstream: process.env.NEST_UPSTREAM        || "https://upwvbg9nirhd0qn76tid7ces.45.43.92.254.sslip.io" },
   // Vidfast — Zeus (?server=1) + Triton (?server=2)

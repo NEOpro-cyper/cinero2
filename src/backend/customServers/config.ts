@@ -74,7 +74,9 @@ export interface ServerConfig {
     | "xpass"
     | "vidora"
     | "vidlink"
-    | "cipher";
+    | "cipher"
+    | "nova"
+    | "riko";
   headers?: Record<string, string>;
   quality?: string;
   /**
@@ -110,6 +112,56 @@ const SERVERS: ServerConfig[] = [
     tvPath: "/api/ext/zoko/api/mal/{category}/{id}/{episode}?worker=1",
     responseType: "zoko",
     timeout: 20000,
+    mediaTypes: ["anime"],
+  },
+
+  // ── Kronos (Anivexa, "anikoto" path family — AniList IDs) ──
+  // Anime-only. URL pattern (proxied via /api/ext/anivexa/ so the real
+  // host stays hidden):
+  //   /watch/anikoto/{anilistId}/{sub|dub}/anikoto-{episode}?worker=1&data=en
+  //   {anilistId} → the AniList ID (extracted from the anime URL id)
+  //   {category}  → "sub" or "dub" (from the player's Sub/Dub setting)
+  //   {episode}   → episode number
+  //
+  // With ?worker=1 the API returns every stream/subtitle URL already
+  // prefixed with its own Cloudflare worker (Referer injected upstream,
+  // CORS "*") — the player plays them directly.
+  //
+  // Response shape (handled by the "nova" adapter):
+  //   { streams: [{ url, type: "hls", subtitles: [{ url, label, srclang,
+  //     default }], intro: {start,end}, outro: {start,end} }],
+  //     subtitles: [...] }
+  // streams[] is ordered best-first — the adapter plays the top
+  // type==="hls" entry. An empty streams array (usually dub
+  // unavailable) is NOT an API failure — the player fails over.
+  {
+    name: "Kronos",
+    base: "/api/ext/anivexa",
+    path: "/api/ext/anivexa/watch/anikoto/{anilistId}/{category}/anikoto-{episode}?worker=1&data=en",
+    tvPath:
+      "/api/ext/anivexa/watch/anikoto/{anilistId}/{category}/anikoto-{episode}?worker=1&data=en",
+    responseType: "nova",
+    timeout: 15000,
+    mediaTypes: ["anime"],
+  },
+
+  // ── Nyx (Anivexa, "reanime" path family — AniList IDs) ──
+  // Anime-only. URL pattern (proxied via /api/ext/anivexa/):
+  //   /watch/reanime/{anilistId}/{sub|dub}/reanime-{episode}?worker=1&data=en
+  // Owner directive: play the API's top-level stream_url AS-IS (do not
+  // pick from streams[]). Subtitles live at the TOP level:
+  //   { stream_url, subtitles: [{ url, language, format, default }],
+  //     intro, outro }
+  // No stream_url (e.g. dub unavailable) = "no stream on this server"
+  // — the player fails over to the next server.
+  {
+    name: "Nyx",
+    base: "/api/ext/anivexa",
+    path: "/api/ext/anivexa/watch/reanime/{anilistId}/{category}/reanime-{episode}?worker=1&data=en",
+    tvPath:
+      "/api/ext/anivexa/watch/reanime/{anilistId}/{category}/reanime-{episode}?worker=1&data=en",
+    responseType: "riko",
+    timeout: 15000,
     mediaTypes: ["anime"],
   },
 

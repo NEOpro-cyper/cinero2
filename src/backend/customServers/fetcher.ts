@@ -12,7 +12,7 @@ import {
   ScrapeCustomServerResult,
 } from "./types";
 
-/** Build the URL for a given server + media, substituting {id}/{season}/{episode}/{category}.
+/** Build the URL for a given server + media, substituting {id}/{season}/{episode}/{category}/{anilistId}.
  *
  * For anime media (media.malId is set), the {id} placeholder is
  * replaced with the MyAnimeList anime ID instead of the TMDB id. This
@@ -22,6 +22,11 @@ import {
  * {category} is the Sub/Dub placeholder ("sub" | "dub").
  * It always comes from media.miroruCategory (preferences,
  * default "sub") — the user picks sub/dub via the player settings menu.
+ *
+ * {anilistId} is the AniList anime ID — only meaningful for anime.
+ * The player stores anime ids as "anilist-{id}-{slug}" in tmdbId,
+ * so the numeric AniList id is extracted from that prefix. Used by
+ * the Anivexa-family anime servers (anikoto/reanime paths).
  */
 export function buildServerUrl(
   server: ServerConfig,
@@ -43,11 +48,20 @@ export function buildServerUrl(
   // {category} placeholder — e.g. the Zoko anime server).
   const categoryValue = media.miroruCategory ?? "sub";
 
+  // AniList id — extracted from the anime URL id ("anilist-<id>-<slug>").
+  // Empty for non-anime media (those servers declare mediaTypes: ["anime"]
+  // and are never attempted for movies/shows).
+  const anilistMatch = media.malId
+    ? media.tmdbId.match(/^anilist-(\d+)/)
+    : null;
+  const anilistValue = anilistMatch ? anilistMatch[1]! : "";
+
   return pattern
     .replace(/\{id\}/g, idValue)
     .replace(/\{season\}/g, String(media.season?.number ?? 1))
     .replace(/\{episode\}/g, String(media.episode?.number ?? 1))
-    .replace(/\{category\}/g, encodeURIComponent(categoryValue));
+    .replace(/\{category\}/g, encodeURIComponent(categoryValue))
+    .replace(/\{anilistId\}/g, anilistValue);
 }
 
 /**

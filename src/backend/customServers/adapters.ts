@@ -1178,6 +1178,97 @@ function adaptCipher(json: any): NormalizedStream | undefined {
   return hlsFromUrl(big.url, { captions, label: "Cipher · BigBang" });
 }
 
+/**
+ * `nova` — Anivexa "anikoto" path family (Kronos, AniList IDs).
+ * Response shape (from the cinextream reference implementation):
+ *   {
+ *     streams: [{ url, type: "hls",
+ *                 subtitles: [{ url, label, srclang, default }],
+ *                 intro: {start,end}, outro: {start,end} }],
+ *     subtitles: [{ url, label, srclang, default }]
+ *   }
+ * streams[] is ordered best-first — play the top type==="hls" entry.
+ * Subtitles: prefer the winner's own tracks, else the top-level list;
+ * drop preview/thumbnails sprite tracks (they are not captions).
+ * With ?worker=1 all URLs are already worker-proxied (Referer injected
+ * upstream, CORS "*") so they play directly.
+ */
+function adaptNova(json: any): NormalizedStream | undefined {
+  if (!json || typeof json !== "object" || json.error) return undefined;
+
+  const streams: any[] = Array.isArray(json.streams) ? json.streams : [];
+  const winner = streams.find(
+    (s) =>
+      s &&
+      String(s?.type ?? "").toLowerCase() === "hls" &&
+      looksLikeUrl(s?.url),
+  );
+  if (!winner) return undefined;
+
+  const rawCaps =
+    Array.isArray(winner.subtitles) && winner.subtitles.length
+      ? winner.subtitles
+      : Array.isArray(json.subtitles)
+        ? json.subtitles
+        : [];
+  const captions: NormalizedCaption[] = rawCaps
+    .map((s: any, i: number): NormalizedCaption | undefined => {
+      const u = s?.url ?? s?.src;
+      if (!looksLikeUrl(u)) return undefined;
+      // drop preview/thumbnails sprite tracks — they are not captions
+      if (/\/preview\/|thumbnails/i.test(u)) return undefined;
+      return {
+        id: `nova-cap-${i}`,
+        language: String(s?.srclang ?? s?.language ?? s?.lang ?? "en"),
+        url: u,
+        display: s?.label ?? s?.srclang,
+        isDefault: !!(s?.default ?? s?.isDefault),
+      };
+    })
+    .filter((c: any): c is NormalizedCaption => !!c);
+
+  return hlsFromUrl(winner.url, { captions, label: "Kronos" });
+}
+
+/**
+ * `riko` — Anivexa "reanime" path family (Nyx, AniList IDs).
+ * Response shape (from the cinextream reference implementation):
+ *   {
+ *     stream_url: "<hls>",
+ *     subtitles: [{ url, language, format, default }],
+ *     intro: { start, end, title } | null,
+ *     outro: { start, end, title } | null
+ *   }
+ * Owner directive: play the top-level stream_url AS-IS (do NOT pick
+ * from streams[]). Subtitles live at the top level. No stream_url
+ * (e.g. dub unavailable) = no stream on this server.
+ */
+function adaptRiko(json: any): NormalizedStream | undefined {
+  if (!json || typeof json !== "object" || json.error) return undefined;
+
+  const url = looksLikeUrl(json.stream_url) ? json.stream_url : undefined;
+  if (!url) return undefined;
+
+  const rawCaps: any[] = Array.isArray(json.subtitles) ? json.subtitles : [];
+  const captions: NormalizedCaption[] = rawCaps
+    .map((s: any, i: number): NormalizedCaption | undefined => {
+      const u = s?.url ?? s?.src;
+      if (!looksLikeUrl(u)) return undefined;
+      // drop preview/thumbnails sprite tracks — they are not captions
+      if (/\/preview\/|thumbnails/i.test(u)) return undefined;
+      return {
+        id: `riko-cap-${i}`,
+        language: String(s?.language ?? s?.srclang ?? s?.lang ?? "en"),
+        url: u,
+        display: s?.label ?? s?.language,
+        isDefault: !!(s?.default ?? s?.isDefault),
+      };
+    })
+    .filter((c: any): c is NormalizedCaption => !!c);
+
+  return hlsFromUrl(url, { captions, label: "Nyx" });
+}
+
 /* ------------------------------------------------------------------ */
 /*  dispatcher                                                         */
 /* ------------------------------------------------------------------ */
@@ -1232,6 +1323,10 @@ export function adaptResponse(
       return adaptVidlink(body);
     case "cipher":
       return adaptCipher(body);
+    case "nova":
+      return adaptNova(body);
+    case "riko":
+      return adaptRiko(body);
     default:
       // Unknown responseType — try a series of fallbacks.
       return (
