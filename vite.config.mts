@@ -108,18 +108,10 @@ export default defineConfig(({ mode }) => {
         overlay: {
           position: "tr",
         },
-        // Never run TS/ESLint checks during `vite build` — they should not
-        // block production deploys (Vercel/Coolify/etc.). Lint is still
-        // available via `pnpm lint` and runs in the dev server.
+        // Never run TS checks during `vite build` — they should not
+        // block production deploys (Vercel/Coolify/etc.).
         enableBuild: false,
         typescript: true, // check typescript build errors in dev server
-        eslint: {
-          // check lint errors in dev server
-          lintCommand: "eslint --ext .tsx,.ts src",
-          dev: {
-            logLevel: ["error"],
-          },
-        },
       }),
       splitVendorChunkPlugin(),
       visualizer() as PluginOption,
@@ -139,7 +131,7 @@ export default defineConfig(({ mode }) => {
             if (id.includes("hls.js")) {
               return "hls";
             }
-            if (id.includes("node-forge") || id.includes("crypto-js")) {
+            if (id.includes("node-forge")) {
               return "auth";
             }
             if (id.includes("locales") && !id.includes("en.json")) {
