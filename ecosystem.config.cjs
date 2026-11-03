@@ -22,6 +22,7 @@ module.exports = {
         // stream key). Generate one on the server with:
         //   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
         // ADMIN_KEY: "paste-the-generated-secret-here",
+        ADMIN_KEY: "c7ea0066d0a8ebeb51275f90f20b1aecfc35662a3d882610528218b909523c5a",
       },
       instances: 1,
       exec_mode: "fork",
