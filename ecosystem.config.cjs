@@ -15,6 +15,12 @@ module.exports = {
         // Redis cache (only used by proxy routes that set cacheTtl —
         // none do by default; anime metadata is cached client-side).
         REDIS_URL: "redis://default:anilist24@r5q1yih3k7bih9kdnps5yk8k:6379/0",
+        // ADMIN_KEY locks POST /api/admin/rotate-stream-key (one-click
+        // stream-key rotation in /admin). Uncomment on the SERVER copy of
+        // this file with a long random secret — generate one with:
+        //   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+        // Keep the real value out of this committed file.
+        // ADMIN_KEY: "paste-the-generated-secret-here",
       },
       instances: 1,
       exec_mode: "fork",

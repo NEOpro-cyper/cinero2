@@ -279,6 +279,15 @@ All `/api/ext/*` scraper responses are **encrypted with ChaCha20 inside a WebAss
 
 **Protecting the rotate endpoint**: set `ADMIN_KEY=<secret>` in the server environment. Without it, anyone can trigger a rotation (the admin UI shows a warning). The admin UI stores this key in `localStorage` and sends it as the `x-admin-key` header.
 
+First-time setup (pm2):
+
+1. Generate a secret on the server: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+2. Add it to the `env` block of the **server-side** copy of `ecosystem.config.cjs`: `ADMIN_KEY: "the-generated-secret",` (never commit the real value).
+3. `pm2 restart p-stream --update-env`. For Docker instead: add `-e ADMIN_KEY=the-generated-secret` (or an `environment:` entry in compose) and recreate the container.
+4. Reload `/admin` → the *Stream key* card now shows an **Admin key** input; paste the secret once (it is saved in `localStorage`).
+
+`ADMIN_KEY` only guards the rotation/status endpoints — it is unrelated to the stream key that encrypts scraper responses.
+
 **Split deployments** (static build on Vercel + server elsewhere): set the **same** `STREAM_KEY` on the build environment and the server, since the key file does not travel with the git repo.
 
 **Rebuilding the wasm after editing `wasm/crypto.ts`**: `node scripts/build-wasm.cjs` (requires `npx` network access for AssemblyScript), then verify with `node scripts/test-crypto.cjs` (RFC 8439 vectors) and `node scripts/test-e2e.cjs` (full server roundtrip).
