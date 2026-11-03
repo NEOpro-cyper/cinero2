@@ -14,7 +14,10 @@
  *                 Request paths use your SERVER NAMES (/api/ext/olympus/,
  *                 /api/ext/zeus/, …) — never upstream service names — so
  *                 the network tab only shows neutral names. server.js
- *                 maps each prefix to the real upstream host.
+ *                 maps each prefix to the real upstream host. The actual
+ *                 sub-path + query are additionally encrypted into
+ *                 /e/<blob> at fetch time (see fetcher.ts toOpaqueUrl),
+ *                 so the network tab never reveals the fetch structure.
  *    proxy      — (optional) URL prefix to replace base in stream URLs
  *    referer    — (optional) Send Referer header when fetching
  *    timeout    — (optional) Fetch timeout in ms (default: 8000)

@@ -11,6 +11,12 @@
  * A wrong/old key decrypts to garbage → callers treat the server as
  * failed and the player moves on (expected right after a key rotation
  * until the frontend is redeployed).
+ *
+ * The same cipher is also used in the OPPOSITE direction for request
+ * paths: encryptPathToBlob() encrypts the real /api/ext sub-path + query
+ * into an opaque /e/<blob> segment so the browser network tab never
+ * shows how a movie/tv fetch is structured. server.js unwraps it with
+ * the same key before proxying.
  */
 
 const WASM_URL = `${import.meta.env.BASE_URL}wasm/crypto.wasm`;
@@ -165,6 +171,56 @@ export async function decryptEnvelope(bytes: Uint8Array): Promise<string> {
   } catch {
     throw new DecryptionError("Decrypted bytes are not valid utf-8 (key mismatch?)");
   }
+}
+
+/**
+ * Encrypt a proxied request target ("/api/movie/123?data=en") into an
+ * opaque path blob for  /api/ext/<server>/e/<blob>.
+ *
+ * Envelope is the same cinekey v1 layout, base64url-encoded. The nonce
+ * is DETERMINISTIC — the first 12 bytes of the ChaCha20 keystream under
+ * a zero nonce, XORed with the plaintext — so the same target always
+ * produces the same blob (stable URLs, cache-friendly) while different
+ * targets produce unrelated blobs. Deriving the nonce from the key means
+ * the mapping stays unreadable without the wasm key, exactly like the
+ * response envelopes.
+ */
+export async function encryptPathToBlob(target: string): Promise<string> {
+  const ex = await getInstance();
+  if (!keyBytes) throw new DecryptionError("wasm key not initialised");
+  const pt = new TextEncoder().encode(target);
+  if (pt.length < 2 || pt.length > 2048 || target.charCodeAt(0) !== 47 /* "/" */) {
+    throw new DecryptionError("invalid request target");
+  }
+
+  const write = (src: Uint8Array): number => {
+    const ptr = ex.alloc(src.length);
+    new Uint8Array(ex.memory.buffer).set(src, ptr);
+    return ptr;
+  };
+
+  // Deterministic nonce: keystream block #0 (zero nonce) mixed with the
+  // first 12 plaintext bytes. counter=0 gives a block independent from
+  // the real encryption below (counter=1).
+  const nonce = new Uint8Array(NONCE_LEN);
+  nonce.set(pt.slice(0, NONCE_LEN));
+  const noncePtr = write(nonce);
+  ex.chacha20_xor(write(keyBytes), write(new Uint8Array(NONCE_LEN)), noncePtr, NONCE_LEN, 0);
+  const derived = new Uint8Array(ex.memory.buffer).slice(noncePtr, noncePtr + NONCE_LEN);
+
+  const ctPtr = write(pt);
+  ex.chacha20_xor(write(keyBytes), write(derived), ctPtr, pt.length, 1);
+  const ct = new Uint8Array(ex.memory.buffer).slice(ctPtr, ctPtr + pt.length);
+
+  const env = new Uint8Array(1 + NONCE_LEN + ct.length);
+  env[0] = VERSION;
+  env.set(derived, 1);
+  env.set(ct, 1 + NONCE_LEN);
+
+  let bin = "";
+  for (let i = 0; i < env.length; i++) bin += String.fromCharCode(env[i]);
+  // base64url — URL-safe alphabet, no padding (server re-pads on decode)
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
 /**

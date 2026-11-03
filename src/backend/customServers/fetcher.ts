@@ -11,7 +11,7 @@ import {
   NormalizedStream,
   ScrapeCustomServerResult,
 } from "./types";
-import { decryptEnvelope } from "@/utils/wasmCrypto";
+import { decryptEnvelope, encryptPathToBlob } from "@/utils/wasmCrypto";
 
 /** Build the URL for a given server + media, substituting {id}/{season}/{episode}/{category}/{anilistId}.
  *
@@ -156,6 +156,29 @@ async function fetchWithTimeout(
 }
 
 /**
+ * Hide the real request structure from the browser network tab:
+ *   /api/ext/<server>/<upstream-path>?<query>  →  /api/ext/<server>/e/<blob>
+ *
+ * The whole sub-path + query is encrypted with the cinekey wasm cipher
+ * (same key that decrypts responses) into a deterministic, URL-safe
+ * blob. server.js unwraps it before proxying, so the browser only ever
+ * sees the neutral server name + a random-looking segment. Falls back
+ * to the plain path if the wasm cipher is unavailable (legacy mode —
+ * the server still accepts clear paths).
+ */
+async function toOpaqueUrl(pathUrl: string): Promise<string> {
+  const m = pathUrl.match(/^(\/api\/ext\/[^/]+)\/(.+)$/);
+  if (!m) return pathUrl;
+  const [, base, rest] = m;
+  if (rest.startsWith("e/")) return pathUrl; // already opaque
+  try {
+    return `${base}/e/${await encryptPathToBlob(`/${rest}`)}`;
+  } catch {
+    return pathUrl;
+  }
+}
+
+/**
  * Fetch a stream from a custom server.
  * Returns a NormalizedStream on success, or throws on failure.
  */
@@ -163,7 +186,7 @@ export async function fetchCustomServerStream(
   server: ServerConfig,
   media: CustomScrapeMedia,
 ): Promise<NormalizedStream> {
-  const url = buildServerUrl(server, media);
+  const url = await toOpaqueUrl(buildServerUrl(server, media));
   const timeout = server.timeout ?? 12000;
   const headers = buildHeaders(server);
 

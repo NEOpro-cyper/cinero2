@@ -80,7 +80,11 @@ function safeJoin(base, target) {
 //     reverse-proxies them to the real (hidden) upstream APIs — the
 //     browser never learns the real hostnames.
 //
-// Path mapping:  /api/ext/{provider}/{rest}  →  {upstream}/{rest}
+// Path mapping:  /api/ext/{server}/{rest}    →  {upstream}/{rest}
+//                /api/ext/{server}/e/<blob>  →  {upstream}/<decrypted path+query>
+// The client encrypts the real path+query into <blob> (cinekey wasm
+// cipher) — the network tab only shows the neutral server name + an
+// opaque blob, never the upstream API structure.
 // Override any upstream with env vars to point at your own deployment.
 //
 // `tunnel: true` routes the request through the rotating proxy first
@@ -205,35 +209,44 @@ const ENCRYPTION = {
 const MAX_ENCRYPT_BODY = 8 * 1024 * 1024; // 8 MB
 
 async function initEncryption() {
-  if (!ENCRYPTION.enabled) {
-    console.log("[cinekey] scraper encryption DISABLED (ENCRYPT_SCRAPERS=0)");
-    return;
-  }
   const isProd = process.env.NODE_ENV === "production";
   const { keyHex, source } = cryptoKey.resolveKey(process.env.STREAM_KEY, isProd);
-  // Prefer the dist copy (postbuild injects the key there); fall back to
-  // the raw committed module — the cipher code is identical.
+  ENCRYPTION.keyHex = keyHex;
+  ENCRYPTION.keySource = source;
+
+  // The wasm cipher is needed for TWO things:
+  //   1) encrypting /api/ext responses (the ENCRYPT_SCRAPERS switch), and
+  //   2) decrypting opaque /e/<blob> request paths (always active),
+  // so it loads even when response encryption is disabled.
   const wasmPathCandidates = [
     path.join(DIST_DIR, "wasm", "crypto.wasm"),
     path.join(__dirname, "public", "wasm", "crypto.wasm"),
   ];
   const wasmPath = wasmPathCandidates.find((p) => fs.existsSync(p));
   if (!wasmPath) {
-    console.warn("[cinekey] crypto.wasm not found — scraper encryption OFF");
+    console.warn("[cinekey] crypto.wasm not found — encryption + opaque paths OFF");
     ENCRYPTION.enabled = false;
     return;
   }
   try {
     ENCRYPTION.cipher = await cryptoKey.loadCipher(wasmPath);
-    ENCRYPTION.keyHex = keyHex;
-    ENCRYPTION.keySource = source;
-    console.log(
-      `[cinekey] scraper encryption ON — key from ${source} (fp ${cryptoKey.fingerprintOf(keyHex)})`,
-    );
   } catch (err) {
-    console.warn("[cinekey] wasm cipher failed to load — encryption OFF:", err.message);
+    console.warn("[cinekey] wasm cipher failed to load — encryption + opaque paths OFF:", err.message);
     ENCRYPTION.enabled = false;
+    return;
   }
+
+  if (process.env.ENCRYPT_SCRAPERS === "0") {
+    ENCRYPTION.enabled = false;
+    console.log(
+      "[cinekey] response encryption DISABLED (ENCRYPT_SCRAPERS=0) — opaque request paths still ON",
+    );
+    return;
+  }
+  ENCRYPTION.enabled = true;
+  console.log(
+    `[cinekey] scraper encryption ON — key from ${source} (fp ${cryptoKey.fingerprintOf(keyHex)})`,
+  );
 }
 
 /** Serialize an encrypted v1 envelope to the client. */
@@ -384,6 +397,31 @@ function connectViaProxy(targetUrl) {
   });
 }
 
+/**
+ * Decrypt an opaque request-path blob from /api/ext/<server>/e/<blob>.
+ * Envelope v1: [0x01][12-byte nonce][chacha20 ciphertext of "<path>?<query>"]
+ * — the same cinekey envelope used for responses, base64url-encoded.
+ * Returns the plain path+query, or null when the blob is invalid
+ * (tampered, wrong key, or garbage). Legacy clear paths bypass this.
+ */
+function unwrapOpaquePath(blob) {
+  if (!ENCRYPTION.cipher || !ENCRYPTION.keyHex) return null;
+  try {
+    let b64 = blob.replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4 !== 0) b64 += "=";
+    const env = Buffer.from(b64, "base64");
+    if (env.length < 1 + 12 || env[0] !== 0x01) return null;
+    const plain = ENCRYPTION.cipher.decryptBuffer(env, Buffer.from(ENCRYPTION.keyHex, "hex"));
+    const s = plain.toString("utf-8");
+    // Must look like a sane URL path (+ optional query): printable ASCII,
+    // starts with "/", no whitespace, bounded length.
+    if (s.length < 2 || s.length > 2048 || !/^\/[!-~]*$/.test(s)) return null;
+    return s;
+  } catch {
+    return null;
+  }
+}
+
 async function serveStreamingProxy(route, subPath, req, res) {
   // CORS: allow SPA to call us from any origin
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -400,7 +438,29 @@ async function serveStreamingProxy(route, subPath, req, res) {
   // `req.url` still contains the raw path + query (not yet parsed).
   const rawUrl = req.url || "";
   const qIdx = rawUrl.indexOf("?");
-  const queryString = qIdx >= 0 ? rawUrl.slice(qIdx) : "";
+  let queryString = qIdx >= 0 ? rawUrl.slice(qIdx) : "";
+
+  // ── Opaque request paths (cinekey) ──
+  // The client never sends the real upstream path in clear: it encrypts
+  // "<subPath>?<query>" into /e/<blob> so the network tab only shows the
+  // server name. Unwrap it here. Legacy clear paths keep working.
+  const opaqueMatch = subPath.match(/^\/e\/([A-Za-z0-9_-]+)$/);
+  if (opaqueMatch) {
+    const real = unwrapOpaquePath(opaqueMatch[1]);
+    if (!real) {
+      res.writeHead(400, {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+        "Access-Control-Allow-Origin": "*",
+      });
+      res.end(JSON.stringify({ error: "Invalid opaque request path" }));
+      return;
+    }
+    const rIdx = real.indexOf("?");
+    subPath = rIdx >= 0 ? real.slice(0, rIdx) : real;
+    queryString = rIdx >= 0 ? real.slice(rIdx) : "";
+  }
+
   // Encode any spaces / non-ASCII in the path, but keep the slashes.
   const safeSubPath = encodeURI(subPath);
   const targetUrl = route.upstream + safeSubPath + queryString;

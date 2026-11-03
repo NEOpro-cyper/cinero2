@@ -212,6 +212,7 @@ This fork ships with a custom API servers module at `src/backend/customServers/`
 ### How it works
 
 - Custom servers are injected into the source picker alongside the bundled `@p-stream/providers` scrapers. They appear at the end of the source list.
+- **Request paths are opaque.** The browser encrypts each request's real sub-path + query into `/api/ext/<server>/e/<blob>` (same cinekey wasm cipher, see §4.5) and `server.js` decrypts it before proxying — the network tab only shows the neutral server name + a random-looking blob, never the upstream API structure.
 - During **auto-scrape**, custom servers are tried FIRST. If any succeeds, the bundled scrapers are skipped. If all custom servers fail, the player falls through to the bundled scrapers.
 - During **manual selection**, picking a custom server bypasses the bundled scraper entirely and uses our own fetcher.
 - Each server's `responseType` is dispatched to a dedicated adapter in `src/backend/customServers/adapters.ts`. Adapters are defensive — they probe multiple known shapes and fall back to a deep URL scan if the documented shape isn't found.
@@ -263,6 +264,8 @@ If no per-server `streamProxy` is configured, the global `VITE_CORS_PROXY_URL` f
 ## 4.5 Scraper response encryption (cinekey)
 
 All `/api/ext/*` scraper responses are **encrypted with ChaCha20 inside a WebAssembly module** (`wasm/crypto.ts` → `public/wasm/crypto.wasm`, verified against the RFC 8439 test vectors). In the browser's network tab they appear as unreadable binary — only the app itself can decrypt them, using the same wasm module.
+
+**Request paths are encrypted too.** The client wraps every `/api/ext/<server>/…` request as `/api/ext/<server>/e/<blob>` (deterministic per target, so URLs are stable). The server unwraps the blob before proxying. Clear legacy paths still work for old clients, and `ENCRYPT_SCRAPERS=0` only disables response encryption — opaque request paths stay active because they use the same wasm cipher.
 
 **Where the key lives**
 
