@@ -59,6 +59,10 @@ ARG TRAKT_REDIRECT_URI=""
 ARG HIDE_PROXY_ONBOARDING="false"
 ARG SHOW_SUPPORT_BAR="false"
 ARG SUPPORT_BAR_VALUE=""
+# cinekey stream key (see DEPLOY.md §4.5): if provided as a build arg it
+# is injected into dist/wasm/crypto.wasm; otherwise a random key is
+# generated during this build and copied into the runtime stage below.
+ARG STREAM_KEY=""
 
 ENV VITE_PWA_ENABLED=${PWA_ENABLED}
 ENV VITE_GA_ID=${GA_ID}
@@ -91,10 +95,17 @@ ENV VITE_TRAKT_REDIRECT_URI=${TRAKT_REDIRECT_URI}
 ENV VITE_HIDE_PROXY_ONBOARDING=${HIDE_PROXY_ONBOARDING}
 ENV VITE_SHOW_SUPPORT_BAR=${SHOW_SUPPORT_BAR}
 ENV VITE_SUPPORT_BAR_VALUE=${SUPPORT_BAR_VALUE}
+ENV STREAM_KEY=${STREAM_KEY}
 
-# Copy source and build
+# Copy source and build.
+# NODE_ENV=production makes postbuild.cjs treat this as a prod build:
+# it injects the resolved key (STREAM_KEY arg → generated) into
+# dist/wasm/crypto.wasm. The trailing node step guarantees
+# data/stream-key.txt contains exactly the key the wasm carries, so the
+# runtime stage can copy it and both sides always agree.
 COPY . ./
-RUN pnpm run build
+RUN NODE_ENV=production pnpm run build \
+ && node -e "const ck=require('./scripts/cryptoKey.cjs');const r=ck.resolveKey(process.env.STREAM_KEY,true);ck.writeKeyFile(r.keyHex);console.log('[docker] stream key ready (source: '+r.source+', fp '+ck.fingerprintOf(r.keyHex)+')')"
 
 # ────────────────────────────────────────────────────────────────
 #  Stage 2 — Runtime: Node.js + server.js
@@ -105,6 +116,21 @@ WORKDIR /app
 
 COPY --from=build /app/dist ./dist
 COPY server.js ./
+
+# ── cinekey runtime files ──────────────────────────────────────
+# server.js requires scripts/cryptoKey.cjs at startup (without it the
+# container crash-loops with MODULE_NOT_FOUND), can fall back to
+# public/wasm/crypto.wasm as its cipher, and must read the SAME stream
+# key that postbuild injected into dist/wasm/crypto.wasm at build time.
+COPY --from=build /app/scripts/cryptoKey.cjs ./scripts/cryptoKey.cjs
+COPY --from=build /app/public/wasm/crypto.wasm ./public/wasm/crypto.wasm
+COPY --from=build /app/data/stream-key.txt ./data/stream-key.txt
+
+# Optional Redis caching via REDIS_URL — ioredis is the only external
+# runtime dependency; server.js degrades gracefully without it. Installed
+# standalone to keep the image small (frontend deps are already bundled
+# inside dist/ and are not needed at runtime).
+RUN npm install --no-save --no-audit --no-fund --no-package-lock ioredis@5.4.1
 
 RUN chmod 0666 ./dist/config.js 2>/dev/null || true
 
