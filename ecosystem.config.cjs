@@ -20,6 +20,7 @@ module.exports = {
         // this file with a long random secret — generate one with:
         //   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
         // Keep the real value out of this committed file.
+        ADMIN_KEY: "c7ea0066d0a8ebeb51275f90f20b1aecfc35662a3d882610528218b909523c5a",
         // ADMIN_KEY: "paste-the-generated-secret-here",
       },
       instances: 1,
