@@ -11,6 +11,7 @@ import {
   NormalizedStream,
   ScrapeCustomServerResult,
 } from "./types";
+import { decryptEnvelope } from "@/utils/wasmCrypto";
 
 /** Build the URL for a given server + media, substituting {id}/{season}/{episode}/{category}/{anilistId}.
  *
@@ -193,7 +194,26 @@ export async function fetchCustomServerStream(
 
   const ct = res.headers.get("content-type") ?? "";
   let body: unknown;
-  if (ct.includes("application/json") || ct.includes("text/")) {
+  if (ct.includes("application/octet-stream")) {
+    // Encrypted cinekey envelope from server.js — decrypt via wasm, then
+    // parse exactly like a plaintext JSON response.
+    let text: string;
+    try {
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      text = await decryptEnvelope(bytes);
+    } catch (err: any) {
+      throw new Error(
+        `Custom server "${server.name}" response could not be decrypted ` +
+          `(stream key mismatch — rotate a new key? rebuild + redeploy the app). ` +
+          `${err?.message ?? String(err)}`,
+      );
+    }
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = text.trim();
+    }
+  } else if (ct.includes("application/json") || ct.includes("text/")) {
     const text = await res.text();
     // Try JSON first; fall back to raw string (for source_string servers).
     try {

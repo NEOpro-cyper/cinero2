@@ -171,6 +171,164 @@ try {
 /** Upper bound for redis-cached payloads (metadata JSON is tiny). */
 const MAX_CACHE_BODY = 1024 * 1024; // 1 MB
 
+// ── Scraper response encryption (cinekey) ─────────────────────────
+// /api/ext/* JSON responses are encrypted with ChaCha20 (via the wasm
+// module in public/wasm/crypto.wasm) so the stream URLs they resolve
+// are not readable in the browser's network tab. The SAME wasm module
+// decrypts inside the app — one implementation, zero drift.
+//
+// Key resolution:  STREAM_KEY env → data/stream-key.txt → generate+persist.
+// Rotation:        Admin tools → "Stream key" card (POST
+//                  /api/admin/rotate-stream-key) writes a new key file;
+//                  rebuild + redeploy the frontend so the app bundle
+//                  ships the matching key (injected into the wasm).
+// Kill switch:     ENCRYPT_SCRAPERS=0 serves plaintext again.
+const cryptoKey = require("./scripts/cryptoKey.cjs");
+
+const ENCRYPTION = {
+  enabled: process.env.ENCRYPT_SCRAPERS !== "0",
+  keyHex: null,
+  keySource: null,
+  cipher: null,
+};
+
+/** Cap for buffering responses before encryption (scrape JSON is tiny). */
+const MAX_ENCRYPT_BODY = 8 * 1024 * 1024; // 8 MB
+
+async function initEncryption() {
+  if (!ENCRYPTION.enabled) {
+    console.log("[cinekey] scraper encryption DISABLED (ENCRYPT_SCRAPERS=0)");
+    return;
+  }
+  const isProd = process.env.NODE_ENV === "production";
+  const { keyHex, source } = cryptoKey.resolveKey(process.env.STREAM_KEY, isProd);
+  // Prefer the dist copy (postbuild injects the key there); fall back to
+  // the raw committed module — the cipher code is identical.
+  const wasmPathCandidates = [
+    path.join(DIST_DIR, "wasm", "crypto.wasm"),
+    path.join(__dirname, "public", "wasm", "crypto.wasm"),
+  ];
+  const wasmPath = wasmPathCandidates.find((p) => fs.existsSync(p));
+  if (!wasmPath) {
+    console.warn("[cinekey] crypto.wasm not found — scraper encryption OFF");
+    ENCRYPTION.enabled = false;
+    return;
+  }
+  try {
+    ENCRYPTION.cipher = await cryptoKey.loadCipher(wasmPath);
+    ENCRYPTION.keyHex = keyHex;
+    ENCRYPTION.keySource = source;
+    console.log(
+      `[cinekey] scraper encryption ON — key from ${source} (fp ${cryptoKey.fingerprintOf(keyHex)})`,
+    );
+  } catch (err) {
+    console.warn("[cinekey] wasm cipher failed to load — encryption OFF:", err.message);
+    ENCRYPTION.enabled = false;
+  }
+}
+
+/** Serialize an encrypted v1 envelope to the client. */
+function sendEncrypted(plainBuf, res, status = 200) {
+  const keyBytes = Buffer.from(ENCRYPTION.keyHex, "hex");
+  const env = ENCRYPTION.cipher.encryptBuffer(plainBuf, keyBytes);
+  res.writeHead(status, {
+    "Content-Type": "application/octet-stream",
+    "Cache-Control": "no-store",
+    "Access-Control-Allow-Origin": "*",
+    "X-Crypto": "cine-1",
+    "Content-Length": env.length,
+  });
+  res.end(env);
+}
+
+/** Buffer an upstream JSON response, encrypt it, cache plaintext, respond. */
+function proxyEncrypted(upRes, res, cacheKey, cacheTtl) {
+  const chunks = [];
+  let size = 0;
+  let overflow = false;
+  upRes.on("data", (c) => {
+    size += c.length;
+    if (size <= MAX_ENCRYPT_BODY) chunks.push(c);
+    else overflow = true;
+  });
+  upRes.on("end", () => {
+    if (overflow) {
+      console.error("[cinekey] upstream response too large to encrypt");
+      res.writeHead(502, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Response too large to encrypt" }));
+      return;
+    }
+    const plain = Buffer.concat(chunks);
+    // Cache the PLAINTEXT so redis entries survive key rotations.
+    if (cacheKey) {
+      redis.set(cacheKey, plain.toString("utf-8"), "EX", cacheTtl).catch(() => {});
+    }
+    sendEncrypted(plain, res);
+  });
+  upRes.on("error", () => res.end());
+}
+
+/** Simple guard for the admin endpoints (ADMIN_KEY env, optional). */
+function adminAuthorized(req) {
+  const expected = process.env.ADMIN_KEY;
+  if (!expected) return true; // no admin key configured — open (see DEPLOY.md)
+  return req.headers["x-admin-key"] === expected;
+}
+
+function handleStreamKeyStatus(res) {
+  const payload = {
+    version: 1,
+    enabled: ENCRYPTION.enabled && !!ENCRYPTION.cipher,
+    fingerprint: ENCRYPTION.keyHex ? cryptoKey.fingerprintOf(ENCRYPTION.keyHex) : null,
+    keySource: ENCRYPTION.keySource,
+    adminKeyProtected: !!process.env.ADMIN_KEY,
+  };
+  res.writeHead(200, {
+    "Content-Type": "application/json",
+    "Cache-Control": "no-store",
+    "Access-Control-Allow-Origin": "*",
+  });
+  res.end(JSON.stringify(payload));
+}
+
+function handleRotateKey(req, res) {
+  if (!adminAuthorized(req)) {
+    res.writeHead(403, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ error: "Invalid admin key" }));
+    return;
+  }
+  if (!ENCRYPTION.enabled || !ENCRYPTION.cipher) {
+    res.writeHead(409, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ error: "Encryption is disabled (ENCRYPT_SCRAPERS=0 or wasm missing)" }));
+    return;
+  }
+  try {
+    const newKey = cryptoKey.writeKeyFile(cryptoKey.randomKeyHex());
+    ENCRYPTION.keyHex = newKey;
+    ENCRYPTION.keySource = "rotated";
+    console.log(`[cinekey] key ROTATED (fp ${cryptoKey.fingerprintOf(newKey)})`);
+    res.writeHead(200, {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+      "Access-Control-Allow-Origin": "*",
+    });
+    res.end(
+      JSON.stringify({
+        version: 1,
+        key: newKey,
+        fingerprint: cryptoKey.fingerprintOf(newKey),
+        note:
+          "Rebuild + redeploy the frontend so the app bundle ships this key. " +
+          "Scraper responses use the new key immediately; clients on the old " +
+          "build cannot decrypt until they get the new bundle.",
+      }),
+    );
+  } catch (err) {
+    res.writeHead(500, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ error: `Rotation failed: ${err.message}` }));
+  }
+}
+
 /**
  * Tunnel an HTTPS request through an HTTP proxy using the CONNECT method.
  * Returns a socket that's already connected to the upstream; the caller
@@ -249,13 +407,19 @@ async function serveStreamingProxy(route, subPath, req, res) {
     try {
       const hit = await redis.get(cacheKey);
       if (hit) {
-        res.writeHead(200, {
-          "Content-Type": "application/json",
-          "Cache-Control": "no-store",
-          "Access-Control-Allow-Origin": "*",
-          "X-Redis-Cache": "HIT",
-        });
-        res.end(hit);
+        if (ENCRYPTION.enabled && ENCRYPTION.cipher) {
+          // Redis stores plaintext — encrypt on the way out so entries
+          // survive key rotations.
+          sendEncrypted(Buffer.from(hit, "utf-8"), res);
+        } else {
+          res.writeHead(200, {
+            "Content-Type": "application/json",
+            "Cache-Control": "no-store",
+            "Access-Control-Allow-Origin": "*",
+            "X-Redis-Cache": "HIT",
+          });
+          res.end(hit);
+        }
         return;
       }
     } catch {
@@ -338,6 +502,20 @@ async function serveStreamingProxy(route, subPath, req, res) {
         requestOpts.servername = target.hostname; // SNI for TLS
       }
       const upstreamReq = lib.request(requestOpts, (upRes) => {
+        const upStatus = upRes.statusCode || 502;
+        const upCt = (upRes.headers["content-type"] || "").toLowerCase();
+
+        // Encrypted JSON scraping responses (the whole point of cinekey):
+        // buffer, cache plaintext, respond with a ChaCha20 envelope.
+        if (
+          ENCRYPTION.enabled &&
+          ENCRYPTION.cipher &&
+          upStatus === 200 &&
+          upCt.includes("json")
+        ) {
+          return proxyEncrypted(upRes, res, cacheKey, route.cacheTtl);
+        }
+
         // Pass through status + content-type + relevant headers.
         const passHeaders = {
           "Content-Type": upRes.headers["content-type"] || "application/json",
@@ -348,10 +526,9 @@ async function serveStreamingProxy(route, subPath, req, res) {
         for (const h of ["content-length", "content-range", "accept-ranges", "etag", "last-modified"]) {
           if (upRes.headers[h]) passHeaders[h] = upRes.headers[h];
         }
-        res.writeHead(upRes.statusCode || 502, passHeaders);
-        if (cacheKey && (upRes.statusCode || 500) === 200) {
-          // Cacheable metadata response — buffer it so we can store a
-          // copy in redis while streaming the same bytes to the client.
+        res.writeHead(upStatus, passHeaders);
+        if (!ENCRYPTION.enabled && cacheKey && upStatus === 200) {
+          // Legacy plaintext cache path (only used when encryption is off).
           const bodyChunks = [];
           let cachedSize = 0;
           let overflow = false;
@@ -429,6 +606,14 @@ function serve(req, res) {
     }
   }
 
+  // Admin endpoints for the scraper-encryption key (cinekey)
+  if (pathname === "/api/admin/stream-key") {
+    return handleStreamKeyStatus(res);
+  }
+  if (pathname === "/api/admin/rotate-stream-key" && req.method === "POST") {
+    return handleRotateKey(req, res);
+  }
+
   // Never-cache routes
   const isNeverCache = NEVER_CACHE.has(pathname);
 
@@ -469,6 +654,10 @@ function sendFile(res, filePath, neverCache) {
       // Fingerprinted assets under /assets/ are safe to cache for a year
       if (filePath.includes("/assets/")) {
         res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      } else if (ext === ".wasm") {
+        // The crypto wasm carries the (rotatable) deployment key — never
+        // let browsers hold a stale copy after a rotation + rebuild.
+        res.setHeader("Cache-Control", "no-store");
       } else {
         res.setHeader("Cache-Control", "public, max-age=86400");
       }
@@ -523,6 +712,10 @@ server.listen(PORT, HOST, () => {
   console.log(`Serving files from: ${DIST_DIR}`);
   console.log(`Press Ctrl+C to stop.`);
 });
+
+initEncryption().catch((err) =>
+  console.warn("[cinekey] init error — encryption OFF:", err.message),
+);
 
 // Graceful shutdown
 function shutdown(sig) {

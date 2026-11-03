@@ -260,6 +260,31 @@ If no per-server `streamProxy` is configured, the global `VITE_CORS_PROXY_URL` f
 
 ---
 
+## 4.5 Scraper response encryption (cinekey)
+
+All `/api/ext/*` scraper responses are **encrypted with ChaCha20 inside a WebAssembly module** (`wasm/crypto.ts` → `public/wasm/crypto.wasm`, verified against the RFC 8439 test vectors). In the browser's network tab they appear as unreadable binary — only the app itself can decrypt them, using the same wasm module.
+
+**Where the key lives**
+
+- Server (encryption): `STREAM_KEY` env → `data/stream-key.txt` → auto-generated on first production start.
+- Browser (decryption): injected into `dist/wasm/crypto.wasm` as a custom section at build time by `scripts/postbuild.cjs` (runs automatically after `pnpm run build`). The key never appears in any JS bundle.
+- Kill switch: `ENCRYPT_SCRAPERS=0` disables encryption server-side (the app handles both).
+
+**Rotating the key** (Admin tools → *Stream key · scraper encryption*):
+
+1. Open `/admin` and click **Generate new key**. The server immediately switches to the new key and persists it to `data/stream-key.txt`.
+2. **Rebuild + redeploy** (`pnpm run build`, then restart `server.js` / pm2 / Docker). The build injects the new key into the served wasm.
+3. Users hard-refresh (Ctrl+Shift+R). Until they get the new build, scraper responses fail to decrypt and those servers are skipped — this is expected and recovers automatically after redeploy.
+4. Use **Check build match** on the same card to confirm the deployed wasm key fingerprint equals the server's active key.
+
+**Protecting the rotate endpoint**: set `ADMIN_KEY=<secret>` in the server environment. Without it, anyone can trigger a rotation (the admin UI shows a warning). The admin UI stores this key in `localStorage` and sends it as the `x-admin-key` header.
+
+**Split deployments** (static build on Vercel + server elsewhere): set the **same** `STREAM_KEY` on the build environment and the server, since the key file does not travel with the git repo.
+
+**Rebuilding the wasm after editing `wasm/crypto.ts`**: `node scripts/build-wasm.cjs` (requires `npx` network access for AssemblyScript), then verify with `node scripts/test-crypto.cjs` (RFC 8439 vectors) and `node scripts/test-e2e.cjs` (full server roundtrip).
+
+---
+
 ## 5. Verification checklist
 
 After deployment, verify each piece:

@@ -2,3 +2,6 @@
 node_modules
 dist
 stats.html
+
+# cinekey stream key (never commit)
+data/

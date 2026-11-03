@@ -6,8 +6,8 @@
   "homepage": "https://github.com/p-stream/p-stream",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
-    "build:pwa": "cross-env VITE_PWA_ENABLED=true vite build",
+    "build": "vite build && node scripts/postbuild.cjs",
+    "build:pwa": "cross-env VITE_PWA_ENABLED=true vite build && node scripts/postbuild.cjs",
     "test": "vitest run",
     "preview": "vite preview",
     "preinstall": "npx -y only-allow pnpm"

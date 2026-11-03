@@ -9,6 +9,7 @@ import { useEmbedOrderState } from "@/hooks/useEmbedOrderState";
 import { SubPageLayout } from "@/pages/layouts/SubPageLayout";
 import { ConfigValuesPart } from "@/pages/parts/admin/ConfigValuesPart";
 import { M3U8TestPart } from "@/pages/parts/admin/M3U8TestPart";
+import { StreamKeyPart } from "@/pages/parts/admin/StreamKeyPart";
 import { TMDBTestPart } from "@/pages/parts/admin/TMDBTestPart";
 import { WorkerTestPart } from "@/pages/parts/admin/WorkerTestPart";
 
@@ -38,6 +39,7 @@ export function AdminPage() {
         <Paragraph>Silly tools used test Cinefork! ૮₍´˶• . • ⑅ ₎ა</Paragraph>
 
         <ConfigValuesPart />
+        <StreamKeyPart />
         <BackendTestPart />
         <WorkerTestPart />
         <TMDBTestPart />
