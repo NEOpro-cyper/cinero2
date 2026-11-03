@@ -11,6 +11,10 @@
  *    base       — Server API base URL. Use a RELATIVE /api/ext/... URL
  *                 so the browser never sees the real upstream host —
  *                 server.js reverse-proxies it to the real server.
+ *                 Request paths use your SERVER NAMES (/api/ext/olympus/,
+ *                 /api/ext/zeus/, …) — never upstream service names — so
+ *                 the network tab only shows neutral names. server.js
+ *                 maps each prefix to the real upstream host.
  *    proxy      — (optional) URL prefix to replace base in stream URLs
  *    referer    — (optional) Send Referer header when fetching
  *    timeout    — (optional) Fetch timeout in ms (default: 8000)
@@ -116,7 +120,7 @@ const SERVERS: ServerConfig[] = [
   },
 
   // ── Kronos (Anivexa, "anikoto" path family — AniList IDs) ──
-  // Anime-only. URL pattern (proxied via /api/ext/anivexa/ so the real
+  // Anime-only. URL pattern (proxied via /api/ext/kronos/ so the real
   // host stays hidden):
   //   /watch/anikoto/{anilistId}/{sub|dub}/anikoto-{episode}?worker=1&data=en
   //   {anilistId} → the AniList ID (extracted from the anime URL id)
@@ -136,17 +140,17 @@ const SERVERS: ServerConfig[] = [
   // unavailable) is NOT an API failure — the player fails over.
   {
     name: "Kronos",
-    base: "/api/ext/anivexa",
-    path: "/api/ext/anivexa/watch/anikoto/{anilistId}/{category}/anikoto-{episode}?worker=1&data=en",
+    base: "/api/ext/kronos",
+    path: "/api/ext/kronos/watch/anikoto/{anilistId}/{category}/anikoto-{episode}?worker=1&data=en",
     tvPath:
-      "/api/ext/anivexa/watch/anikoto/{anilistId}/{category}/anikoto-{episode}?worker=1&data=en",
+      "/api/ext/kronos/watch/anikoto/{anilistId}/{category}/anikoto-{episode}?worker=1&data=en",
     responseType: "nova",
     timeout: 15000,
     mediaTypes: ["anime"],
   },
 
   // ── Nyx (Anivexa, "reanime" path family — AniList IDs) ──
-  // Anime-only. URL pattern (proxied via /api/ext/anivexa/):
+  // Anime-only. URL pattern (proxied via /api/ext/nyx/):
   //   /watch/reanime/{anilistId}/{sub|dub}/reanime-{episode}?worker=1&data=en
   // Owner directive: play the API's top-level stream_url AS-IS (do not
   // pick from streams[]). Subtitles live at the TOP level:
@@ -156,10 +160,10 @@ const SERVERS: ServerConfig[] = [
   // — the player fails over to the next server.
   {
     name: "Nyx",
-    base: "/api/ext/anivexa",
-    path: "/api/ext/anivexa/watch/reanime/{anilistId}/{category}/reanime-{episode}?worker=1&data=en",
+    base: "/api/ext/nyx",
+    path: "/api/ext/nyx/watch/reanime/{anilistId}/{category}/reanime-{episode}?worker=1&data=en",
     tvPath:
-      "/api/ext/anivexa/watch/reanime/{anilistId}/{category}/reanime-{episode}?worker=1&data=en",
+      "/api/ext/nyx/watch/reanime/{anilistId}/{category}/reanime-{episode}?worker=1&data=en",
     responseType: "riko",
     timeout: 15000,
     mediaTypes: ["anime"],
@@ -171,9 +175,9 @@ const SERVERS: ServerConfig[] = [
   // Playback uses combinedPlaylistUrl (HLS m3u8, CORS *) per owner request.
   {
     name: "Olympus",
-    base: "/api/ext/vidlink",
-    path: "/api/ext/vidlink/api/movie/{id}?data=en",
-    tvPath: "/api/ext/vidlink/api/tv/{id}/{season}/{episode}?data=en",
+    base: "/api/ext/olympus",
+    path: "/api/ext/olympus/api/movie/{id}?data=en",
+    tvPath: "/api/ext/olympus/api/tv/{id}/{season}/{episode}?data=en",
     responseType: "vidlink",
     timeout: 15000,
     mediaTypes: ["movie", "show"],
@@ -182,10 +186,10 @@ const SERVERS: ServerConfig[] = [
   // ── Zeus (Vidfast, server=1) ──
   {
     name: "Zeus",
-    base: "/api/ext/vidfast",
-    path: "/api/ext/vidfast/api/movie/{id}?server=1&worker=1&data=en",
+    base: "/api/ext/zeus",
+    path: "/api/ext/zeus/api/movie/{id}?server=1&worker=1&data=en",
     tvPath:
-      "/api/ext/vidfast/api/tv/{id}/{season}/{episode}?server=1&worker=1&data=en",
+      "/api/ext/zeus/api/tv/{id}/{season}/{episode}?server=1&worker=1&data=en",
     responseType: "vidfast",
     timeout: 15000,
     mediaTypes: ["movie", "show"],
@@ -194,10 +198,10 @@ const SERVERS: ServerConfig[] = [
   // ── Ares (Movy, server=miami) ──
   {
     name: "Ares",
-    base: "/api/ext/movy",
-    path: "/api/ext/movy/api/movie/{id}?server=miami&worker=1&data=en",
+    base: "/api/ext/ares",
+    path: "/api/ext/ares/api/movie/{id}?server=miami&worker=1&data=en",
     tvPath:
-      "/api/ext/movy/api/tv/{id}/{season}/{episode}?server=miami&worker=1&data=en",
+      "/api/ext/ares/api/tv/{id}/{season}/{episode}?server=miami&worker=1&data=en",
     responseType: "lordflix",
     timeout: 15000,
     mediaTypes: ["movie", "show"],
@@ -210,10 +214,10 @@ const SERVERS: ServerConfig[] = [
   // referer — ignored. Handled by the "cipher" adapter.
   {
     name: "Chimera [Multi]",
-    base: "/api/ext/cipher",
-    path: "/api/ext/cipher/api/movie/{id}?worker=1&data=en",
+    base: "/api/ext/chimera",
+    path: "/api/ext/chimera/api/movie/{id}?worker=1&data=en",
     tvPath:
-      "/api/ext/cipher/api/tv/{id}/{season}/{episode}?worker=1&data=en",
+      "/api/ext/chimera/api/tv/{id}/{season}/{episode}?worker=1&data=en",
     responseType: "cipher",
     timeout: 15000,
     mediaTypes: ["movie", "show"],
@@ -222,10 +226,10 @@ const SERVERS: ServerConfig[] = [
   // ── Triton (Vidfast, server=2) ──
   {
     name: "Triton",
-    base: "/api/ext/vidfast",
-    path: "/api/ext/vidfast/api/movie/{id}?server=2&worker=1&data=en",
+    base: "/api/ext/triton",
+    path: "/api/ext/triton/api/movie/{id}?server=2&worker=1&data=en",
     tvPath:
-      "/api/ext/vidfast/api/tv/{id}/{season}/{episode}?server=2&worker=1&data=en",
+      "/api/ext/triton/api/tv/{id}/{season}/{episode}?server=2&worker=1&data=en",
     responseType: "vidfast",
     timeout: 15000,
     mediaTypes: ["movie", "show"],
@@ -234,10 +238,10 @@ const SERVERS: ServerConfig[] = [
   // ── Helios (XPass, server=1) ──
   {
     name: "Helios",
-    base: "/api/ext/xpass",
-    path: "/api/ext/xpass/movie/{id}?server=1&worker=1&data=en",
+    base: "/api/ext/helios",
+    path: "/api/ext/helios/movie/{id}?server=1&worker=1&data=en",
     tvPath:
-      "/api/ext/xpass/tv/{id}/{season}/{episode}?server=1&worker=1&data=en",
+      "/api/ext/helios/tv/{id}/{season}/{episode}?server=1&worker=1&data=en",
     responseType: "xpass",
     timeout: 15000,
     mediaTypes: ["movie", "show"],
@@ -246,10 +250,10 @@ const SERVERS: ServerConfig[] = [
   // ── Hermes (Cinetaro CDN — atlantic embek) ──
   {
     name: "Hermes",
-    base: "/api/ext/cinetarocdn",
-    path: "/api/ext/cinetarocdn/api/embek?tmdb_id={id}&type=movie&worker=1&data=en",
+    base: "/api/ext/hermes",
+    path: "/api/ext/hermes/api/embek?tmdb_id={id}&type=movie&worker=1&data=en",
     tvPath:
-      "/api/ext/cinetarocdn/api/embek?tmdb_id={id}&type=tv&season={season}&episode={episode}&worker=1&data=en",
+      "/api/ext/hermes/api/embek?tmdb_id={id}&type=tv&season={season}&episode={episode}&worker=1&data=en",
     responseType: "qualities",
     quality: "1080p",
     timeout: 15000,
@@ -259,10 +263,10 @@ const SERVERS: ServerConfig[] = [
   // ── Talos (VidRock, server=orion — HLS multi-quality) ──
   {
     name: "Talos",
-    base: "/api/ext/vidrock",
-    path: "/api/ext/vidrock/api/movie/{id}?server=orion&worker=1&data=en",
+    base: "/api/ext/talos",
+    path: "/api/ext/talos/api/movie/{id}?server=orion&worker=1&data=en",
     tvPath:
-      "/api/ext/vidrock/api/tv/{id}/{season}/{episode}?server=orion&worker=1&data=en",
+      "/api/ext/talos/api/tv/{id}/{season}/{episode}?server=orion&worker=1&data=en",
     responseType: "sources",
     quality: "1080p",
     timeout: 15000,
@@ -272,9 +276,9 @@ const SERVERS: ServerConfig[] = [
   // ── Hydra (Vidnest) ──
   {
     name: "Hydra",
-    base: "/api/ext/nest",
-    path: "/api/ext/nest/api/movie/{id}?data=en",
-    tvPath: "/api/ext/nest/api/tv/{id}/{season}/{episode}?data=en",
+    base: "/api/ext/hydra",
+    path: "/api/ext/hydra/api/movie/{id}?data=en",
+    tvPath: "/api/ext/hydra/api/tv/{id}/{season}/{episode}?data=en",
     responseType: "vidnest",
     quality: "1080p",
     timeout: 15000,
@@ -285,10 +289,10 @@ const SERVERS: ServerConfig[] = [
   // { result, type, title, tmdb_id, sources: [{ file_code, url (m3u8), source, tracks: [{ label, file (vtt) }] }] }
   {
     name: "Athena",
-    base: "/api/ext/vidora",
-    path: "/api/ext/vidora/api/movie/{id}?worker=1&data=en",
+    base: "/api/ext/athena",
+    path: "/api/ext/athena/api/movie/{id}?worker=1&data=en",
     tvPath:
-      "/api/ext/vidora/api/tv/{id}/{season}/{episode}?worker=1&data=en",
+      "/api/ext/athena/api/tv/{id}/{season}/{episode}?worker=1&data=en",
     responseType: "vidora",
     timeout: 15000,
     mediaTypes: ["movie", "show"],

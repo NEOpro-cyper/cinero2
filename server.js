@@ -88,36 +88,45 @@ function safeJoin(base, target) {
 //
 // `timeout` (ms) is optional — defaults to 20000.
 const STREAMING_PROXY_ROUTES = [
+  // ── NOTE — neutral request paths ──────────────────────────────────
+  // /api/ext/ prefixes use the SERVER DISPLAY NAMES (olympus, zeus, …)
+  // so the browser's network tab shows neutral names and never reveals
+  // which upstream service is being scraped. The env override names keep
+  // their historical upstream names (VIDFAST_UPSTREAM, …) so existing
+  // server-side env settings keep working unchanged.
+  //
   // Zoko — anime streaming via MAL id: /api/mal/{sub|dub}/{id}/{episode}
   // (streaming only — anime METADATA always comes from AniList directly)
-  { prefix: "/api/ext/zoko/",        upstream: process.env.ZOKO_UPSTREAM        || "https://zoko.speedoflight.buzz" },
-  // Anivexa — Kronos (/watch/anikoto/...) + Nyx (/watch/reanime/...)
-  // anime servers (AniList IDs, sub/dub, worker-proxied URLs)
-  { prefix: "/api/ext/anivexa/",     upstream: process.env.ANIVEXA_UPSTREAM     || "https://anivexa.45.43.92.254.sslip.io" },
+  { prefix: "/api/ext/zoko/",    upstream: process.env.ZOKO_UPSTREAM        || "https://zoko.speedoflight.buzz" },
+  // Kronos (anikoto path family) — anivexa upstream, AniList IDs
+  { prefix: "/api/ext/kronos/",  upstream: process.env.ANIVEXA_UPSTREAM     || "https://anivexa.45.43.92.254.sslip.io" },
+  // Nyx (reanime path family) — same anivexa upstream as Kronos
+  { prefix: "/api/ext/nyx/",     upstream: process.env.ANIVEXA_UPSTREAM     || "https://anivexa.45.43.92.254.sslip.io" },
+  // Olympus — vidlink-own upstream
+  { prefix: "/api/ext/olympus/", upstream: process.env.VIDLINK_UPSTREAM     || "https://vidlink-own.45.43.92.254.sslip.io" },
+  // Zeus (?server=1) + Triton (?server=2) — vidfast upstream
+  { prefix: "/api/ext/zeus/",    upstream: process.env.VIDFAST_UPSTREAM     || "https://vidfast.45.43.92.254.sslip.io" },
+  { prefix: "/api/ext/triton/",  upstream: process.env.VIDFAST_UPSTREAM     || "https://vidfast.45.43.92.254.sslip.io" },
+  // Ares (?server=miami) — movy upstream
+  { prefix: "/api/ext/ares/",    upstream: process.env.MOVY_UPSTREAM        || "https://movy-bz.45.43.92.254.sslip.io" },
+  // Chimera [Multi] (plays BigBang only) — vidrift resolver upstream
+  { prefix: "/api/ext/chimera/", upstream: process.env.CIPHER_UPSTREAM      || "https://w7ooimb6vul9vcus77l7yf68.45.43.92.254.sslip.io" },
+  // Helios (?server=1) — xpass upstream
+  { prefix: "/api/ext/helios/",  upstream: process.env.XPASS_UPSTREAM       || "https://xpass-api.45.43.92.254.sslip.io" },
+  // Hermes (embek endpoint) — atlantic / cinetaro CDN upstream
+  { prefix: "/api/ext/hermes/",  upstream: process.env.CINETAROCDN_UPSTREAM || "https://atlantic.speedoflight.buzz" },
+  // Talos (?server=orion) — vidrock upstream
+  { prefix: "/api/ext/talos/",   upstream: process.env.VIDROCK_UPSTREAM     || "https://vidrock.speedoflight.buzz" },
+  // Hydra — vidnest upstream
+  { prefix: "/api/ext/hydra/",   upstream: process.env.NEST_UPSTREAM        || "https://upwvbg9nirhd0qn76tid7ces.45.43.92.254.sslip.io" },
+  // Athena — movies-api (vidora) upstream
+  { prefix: "/api/ext/athena/",  upstream: process.env.VIDORA_UPSTREAM      || "https://movies-api.45.43.92.254.sslip.io" },
+  // ── Disabled legacy routes (kept for reference) ──
 //  { prefix: "/api/ext/hable/",       upstream: process.env.HABLE_UPSTREAM       || "https://w7ooimb6vul9vcus77l7yf68.45.43.92.254.sslip.io" },
-  { prefix: "/api/ext/nest/",        upstream: process.env.NEST_UPSTREAM        || "https://upwvbg9nirhd0qn76tid7ces.45.43.92.254.sslip.io" },
-  // Vidfast — Zeus (?server=1) + Triton (?server=2)
-  { prefix: "/api/ext/vidfast/",     upstream: process.env.VIDFAST_UPSTREAM     || "https://vidfast.45.43.92.254.sslip.io" },
-  // Vidlink (own) — Olympus
-  { prefix: "/api/ext/vidlink/",     upstream: process.env.VIDLINK_UPSTREAM     || "https://vidlink-own.45.43.92.254.sslip.io" },
-  // Vidrift resolver — Chimera [Multi] (plays BigBang only)
-  { prefix: "/api/ext/cipher/",      upstream: process.env.CIPHER_UPSTREAM      || "https://w7ooimb6vul9vcus77l7yf68.45.43.92.254.sslip.io" },
-  // XPass — Helios (?server=1)
-  { prefix: "/api/ext/xpass/",       upstream: process.env.XPASS_UPSTREAM       || "https://xpass-api.45.43.92.254.sslip.io" },
-  // Movy — Ares (?server=miami)
-  { prefix: "/api/ext/movy/",        upstream: process.env.MOVY_UPSTREAM        || "https://movy-bz.45.43.92.254.sslip.io" },
-  // Vidora — Athena (movies-api)
-  { prefix: "/api/ext/vidora/",      upstream: process.env.VIDORA_UPSTREAM      || "https://movies-api.45.43.92.254.sslip.io" },
-  // VidRock — Talos (?server=orion)
-  { prefix: "/api/ext/vidrock/",     upstream: process.env.VIDROCK_UPSTREAM     || "https://vidrock.speedoflight.buzz" },
-  // Lordflix — Light (?server=Lisbon) + Space (?server=Scout)
-  { prefix: "/api/ext/lordflix/",    upstream: process.env.LORDFLIX_UPSTREAM    || "https://lordflix.speedoflight.buzz" },
+//  { prefix: "/api/ext/lordflix/",    upstream: process.env.LORDFLIX_UPSTREAM    || "https://lordflix.speedoflight.buzz" },
 //  { prefix: "/api/ext/bingr/",       upstream: process.env.BINGR_UPSTREAM       || "https://r420jyawtqacmm8bfuychtuv.45.43.92.254.sslip.io" },
-  // Aether — Tiki (?server=4) + Meridian (?server=2)
 //  { prefix: "/api/ext/aether/",      upstream: process.env.AETHER_UPSTREAM      || "https://aether-api.45.43.92.254.sslip.io" },
 // { prefix: "/api/ext/opstream/",    upstream: process.env.OPSTREAM_UPSTREAM    || "https://popcorn.speedoflight.buzz" },
-  // CinetaroCDN — embek endpoint now hosted on atlantic.speedoflight.buzz
-  { prefix: "/api/ext/cinetarocdn/", upstream: process.env.CINETAROCDN_UPSTREAM || "https://atlantic.speedoflight.buzz" },
 ];
 
 // ── Rotating proxy (generic tunnel for rate-limited upstreams) ───
