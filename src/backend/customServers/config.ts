@@ -27,7 +27,7 @@
  *                 Default: /tv/{id}/{season}/{episode}  or  /movie/{id}
  *    mediaTypes — (optional) Which media types this server handles.
  *                 Defaults to ["movie", "show"]. Anime-only servers
- *                 (Zoko) declare ["anime"].
+ *                 (Zimto) declare ["anime"].
  *
  *  EXAMPLE:
  *    {
@@ -38,9 +38,9 @@
  *      timeout: 10000,
  *    }
  *
- *  ANIME (Zoko):
- *    Upstream URL pattern: .../api/mal/{sub|dub}/{malId}/{episode}?worker=1
- *    (proxied as /api/ext/zoko/api/mal/... so the real host stays hidden)
+ *  ANIME (Zimto — internal id "zoko"):
+ *    Upstream URL pattern: .../api/ani/{sub|dub}/{malId}/{episode}?worker=1&data=en
+ *    (proxied as /api/ext/zoko/api/ani/... so the real host stays hidden)
  *    {id}       → the MyAnimeList ID (from the Jikan metadata layer)
  *    {category} → "sub" or "dub" (from the player's Sub/Dub setting)
  *    {episode}  → episode number (1 for movies / single-episode anime)
@@ -88,7 +88,7 @@ export interface ServerConfig {
   quality?: string;
   /**
    * Which media types this server can handle. Defaults to ["movie", "show"]
-   * (i.e. TMDB-based servers). Anime-only servers (Zoko) declare ["anime"].
+   * (i.e. TMDB-based servers). Anime-only servers (Zimto) declare ["anime"].
    *
    * When the player loads an anime (URL pattern: /media/mal-<id>-<slug>),
    * only servers with "anime" in their mediaTypes list are tried — movie/show
@@ -98,11 +98,11 @@ export interface ServerConfig {
 }
 
 const SERVERS: ServerConfig[] = [
-  // ── Zoko (anime-only) — Jikan/MAL-based streaming API ──
+  // ── Zimto (anime-only, internal id "zoko") — MAL-id streaming API ──
   // Anime only — uses MyAnimeList ids, would 404 for TMDB ids.
   // Skipped for movies/shows (see mediaTypes).
   //
-  // Upstream URL pattern: /api/mal/{category}/{malId}/{episode}?worker=1
+  // Upstream URL pattern: /api/ani/{category}/{malId}/{episode}?worker=1&data=en
   //   {category} → "sub" or "dub" (from the player's Sub/Dub setting)
   //   {id}       → the MAL anime ID (set from meta.malId)
   //   {episode}  → episode number (1 for movies / single-episode anime)

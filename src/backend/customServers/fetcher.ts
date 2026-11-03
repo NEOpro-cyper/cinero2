@@ -17,8 +17,8 @@ import { decryptEnvelope, encryptPathToBlob } from "@/utils/wasmCrypto";
  *
  * For anime media (media.malId is set), the {id} placeholder is
  * replaced with the MyAnimeList anime ID instead of the TMDB id. This
- * is what the Zoko anime server expects
- * (/api/mal/{category}/{malId}/{episode}?worker=1).
+ * is what the Zimto anime server (internal id "zoko") expects:
+ * (/api/ani/{category}/{malId}/{episode}?worker=1&data=en).
  *
  * {category} is the Sub/Dub placeholder ("sub" | "dub").
  * It always comes from media.miroruCategory (preferences,

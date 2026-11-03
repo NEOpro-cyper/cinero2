@@ -48,11 +48,11 @@ export interface PlayerMeta {
     title: string;
   };
   /** MyAnimeList (MAL) anime ID — only set when the media is an anime
-   *  (type=ANIME). Used by the Zoko anime streaming server to build its
-   *  API URL (/api/mal/{sub|dub}/{malId}/{episode}?worker=1).
+   *  (type=ANIME). Used by the Zimto anime streaming server to build its
+   *  API URL (/api/ani/{sub|dub}/{malId}/{episode}?worker=1&data=en).
    *  For non-anime media this is undefined. */
   malId?: number;
-  /** Stream category for anime — "sub" or "dub". Used by the Zoko
+  /** Stream category for anime — "sub" or "dub". Used by the Zimto
    *  anime server. Defaults to "sub". Read from preferences.miroruCategory. */
   miroruCategory?: "sub" | "dub";
 }
@@ -73,7 +73,7 @@ export interface CaptionListItem {
   hls?: boolean;
   opensubtitles?: boolean;
   /** The source API flagged this track as the default subtitle
-   *  (e.g. Zoko's anime captions carry `default: true`). Used by the
+   *  (e.g. Zimto's anime captions carry `default: true`). Used by the
    *  auto-select logic to prefer the intended track. */
   isDefault?: boolean;
   // subtitle details from wyzie

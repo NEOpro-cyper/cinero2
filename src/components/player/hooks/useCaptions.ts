@@ -262,7 +262,7 @@ export function useCaptions() {
    * - Otherwise (fresh user / never touched subtitle settings) →
    *   AUTO-ENABLE the best subtitle the source itself provides:
    *   last used language → English → the stream's default-flagged
-   *   track (e.g. zoko `default: true`) → first available. If a track
+   *   track (e.g. Zimto `default: true`) → first available. If a track
    *   fails to download, the next candidate is tried automatically.
    */
   const autoSelectCaption = useCallback(async () => {

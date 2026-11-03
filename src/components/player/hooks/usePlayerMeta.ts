@@ -23,7 +23,7 @@ export function usePlayerMeta() {
   // and the manual-pick path (useSourceSelection) have access to the
   // user's chosen audio category.
   //
-  // NOTE: The category ("sub" | "dub") is used by the Zoko anime
+  // NOTE: The category ("sub" | "dub") is used by the Zimto anime
   // server URL builder (/{category}/{malId}/{episode}). The MAL id
   // itself comes from AniList's cross-linked idMal field.
   const miroruCategory = usePreferencesStore((s) => s.miroruCategory);
@@ -43,8 +43,8 @@ export function usePlayerMeta() {
       // next-episode button, and per-episode progress all work. The
       // MAL id (cross-linked on AniList via idMal and forwarded through
       // DetailedMeta.malId) is preserved as `malId` on the PlayerMeta so
-      // the Zoko anime custom server can build its URL
-      // (/api/mal/{category}/{malId}/{episode}?worker=1).
+      // the Zimto anime custom server can build its URL
+      // (/api/ani/{category}/{malId}/{episode}?worker=1&data=en).
       if (
         m.meta.type === MWMediaType.SERIES ||
         m.meta.type === MWMediaType.ANIME
@@ -69,7 +69,7 @@ export function usePlayerMeta() {
         //      instead of /media/tmdb-tv-21-one-piece/1/1 (broken).
         // The MAL id cross-linked on AniList (m.malId from
         // DetailedMeta.malId) is preserved separately as `malId`
-        // for the Zoko anime server URL builder.
+        // for the Zimto anime server URL builder.
         const animeUrlId = isAnime
           ? anilistIdToUrlId(parseInt(m.meta.id, 10), m.meta.title)
           : "";

@@ -44,7 +44,7 @@ export function useInitializeSource() {
       //   - user explicitly disabled subs → do nothing (respect choice)
       //   - never touched subs → AUTO-ENABLE the best track the source
       //     provides (language match → source default-flag → first),
-      //     e.g. the Zoko anime API's `default: true` English subtitle.
+      //     e.g. the Zimto anime API's `default: true` English subtitle.
       autoSelectCaption().catch(() => {});
     }
   }, [sourceIdentifier, autoSelectCaption]);

@@ -42,8 +42,8 @@ export interface DetailedMeta {
   imdbId?: string;
   tmdbId?: string;
   /** Anime only: the MAL id cross-linked on AniList (media.idMal).
-   * Used EXCLUSIVELY by the Zoko anime streaming server to build its
-   * /api/mal/{category}/{malId}/{episode} stream URLs — the metadata
+   * Used EXCLUSIVELY by the Zimto anime streaming server to build its
+   * /api/ani/{category}/{malId}/{episode} stream URLs — the metadata
    * itself always comes from AniList. */
   malId?: string;
 }
@@ -121,7 +121,7 @@ export async function getMetaFromId(
     // absent — keeping progress/booking keys namespaced away from real
     // TMDB ids (a bare AniList id like "21" could collide with TMDB id
     // 21). The AniList cross-linked MAL id is forwarded separately so
-    // the Zoko streaming server can build its stream URLs.
+    // the Zimto streaming server can build its stream URLs.
     return {
       meta,
       malId: media.idMal != null ? String(media.idMal) : undefined,

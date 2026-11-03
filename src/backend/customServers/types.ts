@@ -20,11 +20,11 @@ export interface CustomScrapeMedia {
   season?: { number: number; tmdbId: string; title: string };
   episode?: { number: number; tmdbId: string; title: string };
   /** MyAnimeList (MAL) anime ID — only set for anime media. Used by the
-   *  Zoko anime server to build URLs like
-   *  /api/mal/{sub|dub}/{malId}/{episode}?worker=1.
-   *  For non-anime media this is undefined and Zoko is skipped. */
+   *  Zimto anime server (internal id "zoko") to build URLs like
+   *  /api/ani/{sub|dub}/{malId}/{episode}?worker=1&data=en.
+   *  For non-anime media this is undefined and Zimto is skipped. */
   malId?: number;
-  /** Stream category — "sub" or "dub". Only used by the Zoko anime
+  /** Stream category — "sub" or "dub". Only used by the Zimto anime
    *  server. Defaults to "sub". Read from preferences. */
   miroruCategory?: "sub" | "dub";
 }

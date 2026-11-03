@@ -897,7 +897,8 @@ function adaptLordflix(json: any): NormalizedStream | undefined {
 }
 
 /**
- * `zoko` — Zoko anime streaming API (MAL-based).
+ * `zoko` — Zimto anime streaming API (display name "Zimto", internal
+ * id "zoko"; requests go to /api/ani/{category}/{malId}/{episode}).
  *
  * Response shape:
  *   {
@@ -936,7 +937,7 @@ function adaptZoko(json: any): NormalizedStream | undefined {
           url: s.src,
           display: s.label ?? s.lang ?? "Subtitles",
           hasCorsRestrictions: false,
-          // zoko flags the intended track with `default: true` — keep it
+          // Zimto flags the intended track with `default: true` — keep it
           // so the player can auto-select the right subtitle.
           isDefault: !!(s.default ?? s.isDefault),
         }))
