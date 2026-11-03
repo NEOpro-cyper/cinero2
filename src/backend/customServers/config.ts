@@ -115,8 +115,8 @@ const SERVERS: ServerConfig[] = [
   {
     name: "Zimto",
     base: "/api/ext/zoko",
-    path: "/api/ext/zoko/api/mal/{category}/{id}/1?worker=1&data=en",
-    tvPath: "/api/ext/zoko/api/mal/{category}/{id}/{episode}?worker=1&data=en",
+    path: "/api/ext/zoko/api/ani/{category}/{id}/1?worker=1&data=en",
+    tvPath: "/api/ext/zoko/api/ani/{category}/{id}/{episode}?worker=1&data=en",
     responseType: "zoko",
     timeout: 20000,
     mediaTypes: ["anime"],
