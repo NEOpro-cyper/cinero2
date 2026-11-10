@@ -1,7 +1,7 @@
 // I'm sorry this is so confusing 😭
 
 import classNames from "classnames";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
@@ -17,37 +17,6 @@ import { MediaItem } from "@/utils/mediaTypes";
 import { MediaBookmarkButton } from "./MediaBookmark";
 import { IconPatch } from "../buttons/IconPatch";
 import { Icon, Icons } from "../Icon";
-
-// Simple Intersection Observer Hook
-function useIntersectionObserver(options: IntersectionObserverInit = {}) {
-  const [isIntersecting, setIsIntersecting] = useState(false);
-  const targetRef = useRef<Element | null>(null);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        setIsIntersecting(entry.isIntersecting);
-      },
-      {
-        ...options,
-        rootMargin: options.rootMargin || "300px",
-      },
-    );
-
-    const currentTarget = targetRef.current;
-    if (currentTarget) {
-      observer.observe(currentTarget);
-    }
-
-    return () => {
-      if (currentTarget) {
-        observer.unobserve(currentTarget);
-      }
-    };
-  }, [options]);
-
-  return { targetRef, isIntersecting };
-}
 
 // Skeleton Component
 export function MediaCardSkeleton() {
@@ -150,17 +119,12 @@ function MediaCardContent({
   const [searchQuery] = useSearchQuery();
   const enableMinimalCards = usePreferencesStore((s) => s.enableMinimalCards);
 
-  // Simple intersection observer for lazy loading images
-  const { targetRef, isIntersecting } = useIntersectionObserver({
-    rootMargin: "300px",
-  });
-
   // Show skeleton if forced or if media hasn't loaded yet (empty title/poster)
   const shouldShowSkeleton = forceSkeleton || (!media.title && !media.poster);
 
   if (shouldShowSkeleton) {
     return (
-      <div ref={targetRef as React.RefObject<HTMLDivElement>}>
+      <div>
         <MediaCardSkeleton />
       </div>
     );
@@ -175,7 +139,7 @@ function MediaCardContent({
   }
 
   return (
-    <div ref={targetRef as React.RefObject<HTMLDivElement>}>
+    <div>
       <Flare.Base
         className={`group -m-[0.705em] rounded-xl bg-background-main transition-colors duration-300 focus:relative focus:z-10 ${
           canLink ? "hover:bg-mediaCard-hoverBackground tabbable" : ""
@@ -205,11 +169,9 @@ function MediaCardContent({
               enableMinimalCards ? "" : "mb-4",
             )}
             style={{
-              backgroundImage: isIntersecting
-                ? media.poster
-                  ? `url(${media.poster})`
-                  : "url(/placeholder.png)"
-                : "",
+              backgroundImage: media.poster
+                ? `url(${media.poster})`
+                : "url(/placeholder.png)",
             }}
           >
             {series ? (

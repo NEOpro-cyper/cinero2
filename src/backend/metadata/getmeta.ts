@@ -1,8 +1,3 @@
-import { FetchError } from "ofetch";
-
-import { useLanguageStore } from "@/stores/language";
-import { getTmdbLanguageCode } from "@/utils/language";
-
 import {
   anilistToMWMeta,
   decodeAnilistId,
@@ -11,7 +6,6 @@ import {
   getAnimeDetailsByMalId,
   type AniListMedia,
 } from "./anilist";
-import { formatJWMeta, mediaTypeToJW } from "./justwatch";
 import {
   TMDBIdToUrlId,
   TMDBMediaToMediaType,
@@ -22,11 +16,6 @@ import {
   getMovieFromExternalId,
   mediaTypeToTMDB,
 } from "./tmdb";
-import {
-  JWDetailedMeta,
-  JWSeasonMetaResult,
-  JW_API_BASE,
-} from "./types/justwatch";
 import { MWMediaMeta, MWMediaType } from "./types/mw";
 import {
   TMDBContentTypes,
@@ -35,7 +24,6 @@ import {
   TMDBSeasonMetaResult,
   TMDBShowData,
 } from "./types/tmdb";
-import { makeUrl, proxiedFetch } from "../helpers/fetch";
 
 export interface DetailedMeta {
   meta: MWMediaMeta;
@@ -172,57 +160,16 @@ export async function getMetaFromId(
   };
 }
 
+// The JustWatch API integration was removed — it was only ever used to
+// resolve ancient movie-web "/media/JW/{id}" links and the v2 watched-store
+// migration, neither of which exist on this deployment. Legacy meta is
+// no longer resolvable; callers treat null as "cannot convert".
 export async function getLegacyMetaFromId(
   type: MWMediaType,
   id: string,
   seasonId?: string,
 ): Promise<DetailedMeta | null> {
-  const queryType = mediaTypeToJW(type);
-  const userLanguage = useLanguageStore.getState().language;
-  const formattedLanguage = getTmdbLanguageCode(userLanguage);
-  const locale = formattedLanguage.replace("-", "_");
-
-  let data: JWDetailedMeta;
-  try {
-    const url = makeUrl(`/content/titles/{type}/{id}/locale/${locale}`, {
-      type: queryType,
-      id,
-    });
-    data = await proxiedFetch<JWDetailedMeta>(url, { baseURL: JW_API_BASE });
-  } catch (err) {
-    if (err instanceof FetchError) {
-      // 400 and 404 are treated as not found
-      if (err.statusCode === 400 || err.statusCode === 404) return null;
-    }
-    throw err;
-  }
-
-  let imdbId = data.external_ids.find(
-    (v) => v.provider === "imdb_latest",
-  )?.external_id;
-  if (!imdbId)
-    imdbId = data.external_ids.find((v) => v.provider === "imdb")?.external_id;
-
-  let tmdbId = data.external_ids.find(
-    (v) => v.provider === "tmdb_latest",
-  )?.external_id;
-  if (!tmdbId)
-    tmdbId = data.external_ids.find((v) => v.provider === "tmdb")?.external_id;
-
-  let seasonData: JWSeasonMetaResult | undefined;
-  if (data.object_type === "show") {
-    const seasonToScrape = seasonId ?? data.seasons?.[0].id.toString() ?? "";
-    const url = makeUrl(`/content/titles/show_season/{id}/locale/${locale}`, {
-      id: seasonToScrape,
-    });
-    seasonData = await proxiedFetch<any>(url, { baseURL: JW_API_BASE });
-  }
-
-  return {
-    meta: formatJWMeta(data, seasonData),
-    imdbId,
-    tmdbId,
-  };
+  return null;
 }
 
 export function isLegacyUrl(url: string): boolean {

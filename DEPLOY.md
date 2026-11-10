@@ -297,6 +297,14 @@ First-time setup (pm2):
 
 ---
 
+## 4.7 Home page rails + front-end performance
+
+**Discover sections** (src/pages/discover/discoverContent.tsx): the Movies tab ships 23 rails — Top 10 Today, Trending Now, In Cinemas, Netflix, Prime Video, Disney+, Top Rated and 16 genre rails (Action → Western). The TV Shows tab ships 16 rails — Top 10 Today, Trending Now, On The Air, New Shows, Netflix, Prime Video, Disney+, Top Rated, Most Popular and 7 genre rails. Provider/genre rails are "locked" carousels (`lockedProvider` / `lockedGenre` props on MediaCarousel) driven by TMDB watch-provider ids (Netflix=8, Prime=10, Disney+=337) and TMDB genre ids. Only the active tab is mounted; rails render eagerly (no IntersectionObserver gating) and are cached in memory.
+
+**Lazy loading removed**: all carousels render immediately, MediaCard posters paint without an intersection gate, PlayerView/Settings chunks are no longer preloaded at startup.
+
+**Bundle diet** (initial JS ~4.35MB → ~1.81MB): only `en` ships in the main bundle — the other 55 locales are per-language dynamic chunks; `src/utils/language.ts` uses `Intl.DisplayNames` instead of @ladjs/country-language + @sozialhelden/ietf-language-tags; core-js polyfills, million and react-lazy-with-preload removed. Removed deps: `@ladjs/country-language`, `@sozialhelden/ietf-language-tags`, `core-js`, `million`, `react-lazy-with-preload`. The JustWatch API module was deleted (legacy `/media/JW` links are no longer resolvable).
+
 ## 5. Verification checklist
 
 After deployment, verify each piece:

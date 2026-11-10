@@ -1,6 +1,11 @@
-import countryLanguages, { LanguageObj } from "@ladjs/country-language";
-import { getTag } from "@sozialhelden/ietf-language-tags";
 import { iso6393To1 } from "iso-639-3";
+
+// ── Lightweight language metadata ────────────────────────────────
+// This module used to pull in @ladjs/country-language plus
+// @sozialhelden/ietf-language-tags — a ~1.2 MB database loaded on every
+// page load just to prettify ~55 language codes. Everything we need is
+// now derived from the browser's built-in Intl.DisplayNames plus the
+// small static tables below, so both packages are gone.
 
 const languageOrder = ["en", "hi", "fr", "de", "nl", "pt"];
 
@@ -53,6 +58,9 @@ const defaultLanguageCodes: string[] = [
   "nv-US",
 ];
 
+// Languages that render right-to-left
+const RTL_LANGUAGES = new Set(["ar", "he", "fa", "ur"]);
+
 export interface LocaleInfo {
   name: string;
   nativeName?: string;
@@ -93,6 +101,24 @@ const extraLanguages: Record<string, LocaleInfo> = {
   },
 };
 
+// English display names for every language (built once, reused)
+const englishDisplayNames = new Intl.DisplayNames(["en"], {
+  type: "language",
+});
+
+function nativeDisplayName(code: string): string | undefined {
+  const languageCode = code.split("-")[0];
+  if (languageCode.length !== 2 && languageCode.length !== 3) return undefined;
+  try {
+    const nativeDisplayNames = new Intl.DisplayNames([languageCode], {
+      type: "language",
+    });
+    return nativeDisplayNames.of(code) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function populateLanguageCode(language: string): string {
   if (language.includes("-")) return language;
   if (language.length !== 2) return language;
@@ -107,17 +133,19 @@ function populateLanguageCode(language: string): string {
  */
 export function getPrettyLanguageNameFromLocale(locale: string): string | null {
   const tag =
-    locale.length === 3
-      ? getTag(iso6393To1[locale] ?? locale, true)
-      : getTag(locale, true);
-  const lang = tag?.language?.Description?.[0] ?? null;
-  if (!lang) return null;
+    locale.length === 3 ? (iso6393To1[locale] ?? locale) : (locale ?? "");
+  if (!tag) return null;
 
-  const region = tag?.region?.Description?.[0] ?? null;
-  let regionText = "";
-  if (region) regionText = ` (${region})`;
-
-  return `${lang}${regionText}`;
+  const [languageCode, region] = tag.split("-");
+  let languageName: string | null = null;
+  try {
+    languageName = englishDisplayNames.of(languageCode) ?? null;
+  } catch {
+    languageName = null;
+  }
+  if (!languageName) return null;
+  if (region) return `${languageName} (${region.toUpperCase()})`;
+  return languageName;
 }
 
 /**
@@ -149,45 +177,29 @@ export function sortLangCodes(langCodes: string[], appLanguage?: string) {
 }
 
 /**
- * Get country code for locale
+ * Get country code for locale — used to pick the flag icon.
  * @param locale input locale
  * @returns country code or null
  */
 export function getCountryCodeForLocale(locale: string): string | null {
-  let output: LanguageObj | null = null as any as LanguageObj;
-  const tag = getTag(populateLanguageCode(locale), true);
+  const populated = populateLanguageCode(locale);
+  if (!populated) return null;
 
-  if (!tag?.language?.Subtag) return null;
-  // this function isn't async, so its guaranteed to work like this
-  countryLanguages.getLanguage(tag.language.Subtag, (_err, lang) => {
-    if (lang) output = lang;
-  });
+  const [languageCode, region] = populated.split("-");
 
-  if (!output) return null;
-  const priority = countryPriority[output.iso639_1.toLowerCase()];
-  if (output.countries.length === 0) {
-    return priority ?? null;
-  }
+  // Explicit region wins ("pt-BR" → br, "en-GB" → gb)
+  if (region) return region.toLowerCase();
 
-  if (priority) {
-    const prioritizedCountry = output.countries.find(
-      (v) => v.code_2.toLowerCase() === priority,
-    );
-    if (prioritizedCountry) return prioritizedCountry.code_2.toLowerCase();
-  }
+  // Otherwise use the prioritized country for the base language
+  const priority = countryPriority[languageCode];
+  if (priority) return priority;
 
-  // If the language contains a region, check that against the countries and
-  // return the region if it matches
-  const regionSubtag = tag?.region?.Subtag.toLowerCase();
-  if (regionSubtag) {
-    const regionCode = output.countries.find(
-      (c) =>
-        c.code_2.toLowerCase() === regionSubtag ||
-        c.code_3.toLowerCase() === regionSubtag,
-    );
-    if (regionCode) return regionCode.code_2.toLowerCase();
-  }
-  return output.countries[0].code_2.toLowerCase();
+  const defaultCode = defaultLanguageCodes.find((v) =>
+    v.startsWith(`${languageCode}-`),
+  );
+  if (defaultCode) return defaultCode.split("-")[1].toLowerCase();
+
+  return null;
 }
 
 /**
@@ -200,7 +212,7 @@ export function getLocaleInfo(locale: string): LocaleInfo | null {
 
   document.body.style.wordSpacing = "normal";
 
-  const extraLang = extraLanguages[realLocale];
+  const extraLang = extraLanguages[realLocale] ?? extraLanguages[locale];
   if (extraLang) {
     if (extraLang.code === "futhark") {
       document.body.style.wordSpacing = "5px";
@@ -208,26 +220,32 @@ export function getLocaleInfo(locale: string): LocaleInfo | null {
     return extraLang;
   }
 
-  const tag = getTag(realLocale, true);
-  if (!tag?.language?.Subtag) return null;
+  if (!realLocale) return null;
+  const languageCode = realLocale.split("-")[0];
+  if (languageCode.length < 2 || languageCode.length > 3) return null;
 
-  let output: LanguageObj | null = null as any as LanguageObj;
-  // this function isnt async, so its garuanteed to work like this
-  countryLanguages.getLanguage(tag.language.Subtag, (_err, lang) => {
-    if (lang) output = lang;
-  });
-  if (!output) return null;
-
-  const extras = [];
-  if (tag.region?.Description) extras.push(tag.region.Description[0]);
-  if (tag.script?.Description) extras.push(tag.script.Description[0]);
-  const extraStringified = extras.map((v) => `(${v})`).join(" ");
+  let name: string | null = null;
+  try {
+    name = englishDisplayNames.of(realLocale) ?? null;
+  } catch {
+    name = null;
+  }
+  if (!name && realLocale.includes("-")) {
+    try {
+      name = englishDisplayNames.of(languageCode) ?? null;
+    } catch {
+      name = null;
+    }
+    const region = realLocale.split("-")[1];
+    if (name && region) name = `${name} (${region.toUpperCase()})`;
+  }
+  if (!name) return null;
 
   return {
-    code: tag.parts.langtag ?? realLocale,
-    isRtl: output.direction === "RTL",
-    name: output.name[0] + (extraStringified ? ` ${extraStringified}` : ""),
-    nativeName: output.nativeName[0] ?? undefined,
+    code: realLocale,
+    isRtl: RTL_LANGUAGES.has(languageCode),
+    name,
+    nativeName: nativeDisplayName(realLocale),
   };
 }
 

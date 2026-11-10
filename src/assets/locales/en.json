@@ -425,23 +425,33 @@
     "titles": {
       "day": {
         "default": "What would you like to watch this afternoon?",
-        "extra": ["Viva la Cinefork!"]
+        "extra": [
+          "Viva la Cinefork!"
+        ]
       },
       "morning": {
         "default": "What would you like to watch this morning?",
-        "extra": ["Viva la Cinefork!"]
+        "extra": [
+          "Viva la Cinefork!"
+        ]
       },
       "night": {
         "default": "What would you like to watch tonight?",
-        "extra": ["Viva la Cinefork!"]
+        "extra": [
+          "Viva la Cinefork!"
+        ]
       },
       "420": {
         "default": "What would you like to watch this 4/20?",
-        "extra": ["Happy 4/20 🥳!"]
+        "extra": [
+          "Happy 4/20 🥳!"
+        ]
       },
       "69": {
         "default": "Up for something spicy?",
-        "extra": ["Happy 69 day 😘!"]
+        "extra": [
+          "Happy 69 day 😘!"
+        ]
       },
       "halloween": {
         "default": "What spooky movie would you like to watch this Halloween?",
@@ -753,7 +763,7 @@
     },
     "menus": {
       "downloads": {
-         "openInNewTab": "Open in new tab",
+        "openInNewTab": "Open in new tab",
         "button": "Attempt download",
         "hlsDownloader": "Or, go to the <0>hls downloader website</0> and paste the playlist URL from below.",
         "disclaimer": "Downloads are taken directly from the provider. Cinefork does not have control over how the downloads are provided.",
@@ -1474,6 +1484,9 @@
         "categoryMovies": "{{category}} Movies",
         "categoryShows": "{{category}} Shows",
         "top10": "Top 10",
+        "top10Today": "Top 10 Today",
+        "trending": "Trending Now",
+        "newShows": "New Shows",
         "anime": {
           "trending": "Trending Anime",
           "popular": "Popular Anime",

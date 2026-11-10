@@ -7,6 +7,8 @@ export type DiscoverContentType =
   | "latest4k"
   | "latesttv"
   | "top10"
+  | "trending"
+  | "newShows"
   | "genre"
   | "provider"
   | "editorPicks"

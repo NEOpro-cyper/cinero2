@@ -1,115 +1,72 @@
-import ar from "@/assets/locales/ar.json";
-import bg from "@/assets/locales/bg.json";
-import bn from "@/assets/locales/bn.json";
-import ca from "@/assets/locales/ca.json";
-import caVl from "@/assets/locales/ca@valencia.json";
-import cs from "@/assets/locales/cs.json";
-import da from "@/assets/locales/da.json";
-import deCh from "@/assets/locales/de-CH.json";
-import de from "@/assets/locales/de.json";
-import el from "@/assets/locales/el.json";
-import en from "@/assets/locales/en.json";
-import es from "@/assets/locales/es.json";
-import et from "@/assets/locales/et.json";
-import fa from "@/assets/locales/fa.json";
-import fi from "@/assets/locales/fi-FI.json";
-import fr from "@/assets/locales/fr.json";
-import futhark from "@/assets/locales/futhark.json";
-import gl from "@/assets/locales/gl.json";
-import gu from "@/assets/locales/gu.json";
-import he from "@/assets/locales/he.json";
-import hi from "@/assets/locales/hi.json";
-import hu from "@/assets/locales/hu.json";
-import id from "@/assets/locales/id.json";
-import is from "@/assets/locales/is-IS.json";
-import it from "@/assets/locales/it.json";
-import ja from "@/assets/locales/ja.json";
-import kitty from "@/assets/locales/kitty.json";
-import km from "@/assets/locales/km.json";
-import ko from "@/assets/locales/ko.json";
-import lv from "@/assets/locales/lv.json";
-import minion from "@/assets/locales/minion.json";
-import ne from "@/assets/locales/ne.json";
-import nl from "@/assets/locales/nl.json";
-import nv from "@/assets/locales/nv.json";
-import pa from "@/assets/locales/pa.json";
-import pirate from "@/assets/locales/pirate.json";
-import pl from "@/assets/locales/pl.json";
-import ptbr from "@/assets/locales/pt-BR.json";
-import ptpt from "@/assets/locales/pt-PT.json";
-import ro from "@/assets/locales/ro.json";
-import ru from "@/assets/locales/ru.json";
-import si from "@/assets/locales/si.json";
-import sl from "@/assets/locales/sl.json";
-import sv from "@/assets/locales/sv.json";
-import ta from "@/assets/locales/ta.json";
-import th from "@/assets/locales/th.json";
-import tok from "@/assets/locales/tok.json";
-import tr from "@/assets/locales/tr.json";
-import uk from "@/assets/locales/uk.json";
-import umb from "@/assets/locales/umb.json";
-import urPK from "@/assets/locales/ur_PK.json";
-import uwu from "@/assets/locales/uwu.json";
-import vi from "@/assets/locales/vi.json";
-import zhhant from "@/assets/locales/zh-Hant.json";
-import zh from "@/assets/locales/zh.json";
+// ── Locale registry ──────────────────────────────────────────────
+// Only English is bundled statically (it is the fallback language and
+// must be available for first paint). Every other locale is loaded
+// through a dynamic import — Vite turns each entry into its own small
+// chunk that is fetched on demand (at startup for the user's language,
+// or when they switch languages in Settings). This keeps ~1.3 MB of
+// translation JSON out of the initial page load.
 
-export const locales = {
-  en,
-  ca,
-  "ca-ES": caVl,
-  cs,
-  da,
-  de,
-  "de-CH": deCh,
-  fr,
-  it,
-  nl,
-  pl,
-  tr,
-  vi,
-  zh,
-  he,
-  sv,
-  pirate,
-  kitty,
-  uwu,
-  minion,
-  futhark,
-  lv,
-  th,
-  ne,
-  ar,
-  es,
-  et,
-  tok,
-  hi,
-  "pt-BR": ptbr,
-  "pt-PT": ptpt,
-  uk,
-  bg,
-  bn,
-  el,
-  fa,
-  gu,
-  id,
-  ja,
-  ko,
-  sl,
-  ta,
-  "zh-Hant": zhhant,
-  is,
-  ru,
-  gl,
-  pa,
-  ro,
-  fi,
-  nv,
-  hu,
-  km,
-  si,
-  umb,
-  "ur-PK": urPK,
+import en from "@/assets/locales/en.json";
+
+export const enTranslations = en;
+
+type LocaleLoader = () => Promise<{ default: Record<string, unknown> }>;
+
+export const languageLoaders: Record<string, LocaleLoader> = {
+  ar: () => import("@/assets/locales/ar.json"),
+  bg: () => import("@/assets/locales/bg.json"),
+  bn: () => import("@/assets/locales/bn.json"),
+  ca: () => import("@/assets/locales/ca.json"),
+  "ca-ES": () => import("@/assets/locales/ca@valencia.json"),
+  cs: () => import("@/assets/locales/cs.json"),
+  da: () => import("@/assets/locales/da.json"),
+  de: () => import("@/assets/locales/de.json"),
+  "de-CH": () => import("@/assets/locales/de-CH.json"),
+  el: () => import("@/assets/locales/el.json"),
+  es: () => import("@/assets/locales/es.json"),
+  et: () => import("@/assets/locales/et.json"),
+  fa: () => import("@/assets/locales/fa.json"),
+  fi: () => import("@/assets/locales/fi-FI.json"),
+  fr: () => import("@/assets/locales/fr.json"),
+  futhark: () => import("@/assets/locales/futhark.json"),
+  gl: () => import("@/assets/locales/gl.json"),
+  gu: () => import("@/assets/locales/gu.json"),
+  he: () => import("@/assets/locales/he.json"),
+  hi: () => import("@/assets/locales/hi.json"),
+  hu: () => import("@/assets/locales/hu.json"),
+  id: () => import("@/assets/locales/id.json"),
+  "is-IS": () => import("@/assets/locales/is-IS.json"),
+  it: () => import("@/assets/locales/it.json"),
+  ja: () => import("@/assets/locales/ja.json"),
+  kitty: () => import("@/assets/locales/kitty.json"),
+  km: () => import("@/assets/locales/km.json"),
+  ko: () => import("@/assets/locales/ko.json"),
+  lv: () => import("@/assets/locales/lv.json"),
+  minion: () => import("@/assets/locales/minion.json"),
+  ne: () => import("@/assets/locales/ne.json"),
+  nl: () => import("@/assets/locales/nl.json"),
+  nv: () => import("@/assets/locales/nv.json"),
+  pa: () => import("@/assets/locales/pa.json"),
+  pirate: () => import("@/assets/locales/pirate.json"),
+  pl: () => import("@/assets/locales/pl.json"),
+  "pt-BR": () => import("@/assets/locales/pt-BR.json"),
+  "pt-PT": () => import("@/assets/locales/pt-PT.json"),
+  ro: () => import("@/assets/locales/ro.json"),
+  ru: () => import("@/assets/locales/ru.json"),
+  si: () => import("@/assets/locales/si.json"),
+  sl: () => import("@/assets/locales/sl.json"),
+  sv: () => import("@/assets/locales/sv.json"),
+  ta: () => import("@/assets/locales/ta.json"),
+  th: () => import("@/assets/locales/th.json"),
+  tok: () => import("@/assets/locales/tok.json"),
+  tr: () => import("@/assets/locales/tr.json"),
+  uk: () => import("@/assets/locales/uk.json"),
+  umb: () => import("@/assets/locales/umb.json"),
+  "ur-PK": () => import("@/assets/locales/ur_PK.json"),
+  uwu: () => import("@/assets/locales/uwu.json"),
+  vi: () => import("@/assets/locales/vi.json"),
+  "zh-Hant": () => import("@/assets/locales/zh-Hant.json"),
+  zh: () => import("@/assets/locales/zh.json"),
 };
 
-export type Locales = keyof typeof locales;
+export const appLanguageCodes = ["en", ...Object.keys(languageLoaders)];

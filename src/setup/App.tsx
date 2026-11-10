@@ -1,5 +1,4 @@
 import { ReactElement, Suspense, lazy, useEffect, useState } from "react";
-import { lazyWithPreload } from "react-lazy-with-preload";
 import {
   Navigate,
   Route,
@@ -50,11 +49,10 @@ import { LanguageProvider } from "@/stores/language";
 
 const DeveloperPage = lazy(() => import("@/pages/DeveloperPage"));
 const TestView = lazy(() => import("@/pages/developer/TestView"));
-const PlayerView = lazyWithPreload(() => import("@/pages/PlayerView"));
-const SettingsPage = lazyWithPreload(() => import("@/pages/Settings"));
-
-PlayerView.preload();
-SettingsPage.preload();
+// Player and Settings load on demand — preloading them at startup just
+// delays first paint of the home page.
+const PlayerView = lazy(() => import("@/pages/PlayerView"));
+const SettingsPage = lazy(() => import("@/pages/Settings"));
 
 function LegacyUrlView({ children }: { children: ReactElement }) {
   const location = useLocation();

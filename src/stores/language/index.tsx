@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { immer } from "zustand/middleware/immer";
 
-import i18n from "@/setup/i18n";
+import i18n, { ensureLanguageBundle } from "@/setup/i18n";
 import { getLocaleInfo } from "@/utils/language";
 
 export interface LanguageStore {
@@ -26,9 +26,17 @@ export const useLanguageStore = create(
   ),
 );
 
-export function changeAppLanguage(language: string) {
+/**
+ * Applies a language to the whole app. The translation bundle is loaded
+ * on demand (code-split), so this is async — the UI falls back to English
+ * until the chunk arrives, then re-renders automatically via i18next
+ * change events.
+ */
+export async function changeAppLanguage(language: string) {
   const lang = getLocaleInfo(language);
-  if (lang) i18n.changeLanguage(lang.code);
+  if (!lang) return;
+  await ensureLanguageBundle(lang.code);
+  await i18n.changeLanguage(lang.code);
 }
 
 export function isRightToLeft(language: string) {

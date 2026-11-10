@@ -1,5 +1,4 @@
 import "@/setup/pwa";
-import "core-js/stable";
 import "./stores/__old/imports";
 import "@/setup/ga";
 import "@/assets/css/index.css";
@@ -189,7 +188,10 @@ function AuthWrapper() {
 
 function MigrationRunner() {
   const status = useAsync(async () => {
-    changeAppLanguage(useLanguageStore.getState().language);
+    // Loads the user's translation chunk before the app renders so the
+    // first paint is already in the right language (English users see
+    // zero delay — en is bundled).
+    await changeAppLanguage(useLanguageStore.getState().language);
     await initializeOldStores();
 
     const region = await detectRegion();

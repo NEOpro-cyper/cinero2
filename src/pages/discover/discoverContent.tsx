@@ -10,11 +10,46 @@ import { useOverlayStack } from "@/stores/interface/overlayStack";
 import { useProgressStore } from "@/stores/progress";
 import { MediaItem } from "@/utils/mediaTypes";
 
+import { AnimeMediaCarousel } from "./components/AnimeMediaCarousel";
 import { DiscoverNavigation } from "./components/DiscoverNavigation";
 import type { FeaturedMedia } from "./components/FeaturedCarousel";
-import { LazyAnimeCarousel } from "./components/LazyAnimeCarousel";
-import { LazyMediaCarousel } from "./components/LazyMediaCarousel";
+import { MediaCarousel } from "./components/MediaCarousel";
 import { ScrollToTopButton } from "./components/ScrollToTopButton";
+
+// ── Fixed provider rails (TMDB watch-provider ids) ────────────────
+const NETFLIX = { name: "Netflix", id: "8" };
+const PRIME_VIDEO = { name: "Prime Video", id: "10" };
+const DISNEY_PLUS = { name: "Disney+", id: "337" };
+
+// ── Fixed genre rails (TMDB genre ids), mirroring the reference site ──
+const MOVIE_GENRE_RAILS = [
+  { id: 28, name: "Action" },
+  { id: 12, name: "Adventure" },
+  { id: 16, name: "Animation" },
+  { id: 35, name: "Comedy" },
+  { id: 80, name: "Crime" },
+  { id: 99, name: "Documentary" },
+  { id: 18, name: "Drama" },
+  { id: 10751, name: "Family" },
+  { id: 14, name: "Fantasy" },
+  { id: 36, name: "History" },
+  { id: 27, name: "Horror" },
+  { id: 9648, name: "Mystery" },
+  { id: 10749, name: "Romance" },
+  { id: 878, name: "Sci-Fi & Fantasy" },
+  { id: 53, name: "Thriller" },
+  { id: 37, name: "Western" },
+];
+
+const TV_GENRE_RAILS = [
+  { id: 18, name: "Drama" },
+  { id: 35, name: "Comedy" },
+  { id: 80, name: "Crime" },
+  { id: 99, name: "Documentary" },
+  { id: 9648, name: "Mystery" },
+  { id: 10764, name: "Reality" },
+  { id: 10765, name: "Sci-Fi & Fantasy" },
+];
 
 export function DiscoverContent() {
   const { selectedCategory, setSelectedCategory } = useDiscoverStore();
@@ -55,14 +90,14 @@ export function DiscoverContent() {
     ([_, item]) => item.type === "show",
   );
 
-  // Render Movies content with lazy loading
+  // Render Movies content — every rail renders eagerly (no lazy mount)
   const renderMoviesContent = () => {
     const carousels = [];
 
     // Movie Recommendations - only show if there are movie progress items
     if (movieProgressItems.length > 0) {
       carousels.push(
-        <LazyMediaCarousel
+        <MediaCarousel
           key="movie-recommendations"
           content={{ type: "recommendations" }}
           isTVShow={false}
@@ -70,100 +105,103 @@ export function DiscoverContent() {
           onShowDetails={handleShowDetails}
           moreContent
           showRecommendations
-          priority={carousels.length < 2} // First 2 carousels load immediately
         />,
       );
     }
 
     // Top 10 Movies
     carousels.push(
-      <LazyMediaCarousel
+      <MediaCarousel
         key="movie-top10"
         content={{ type: "top10", fallback: "popular" }}
         isTVShow={false}
         carouselRefs={carouselRefs}
         onShowDetails={handleShowDetails}
+        titleOverride={t("discover.carousel.title.top10Today")}
         moreContent
-        priority={carousels.length < 2}
+      />,
+    );
+
+    // Trending now
+    carousels.push(
+      <MediaCarousel
+        key="movie-trending"
+        content={{ type: "trending", fallback: "popular" }}
+        isTVShow={false}
+        carouselRefs={carouselRefs}
+        onShowDetails={handleShowDetails}
+        titleOverride={t("discover.carousel.title.trending")}
+        moreContent
       />,
     );
 
     // Latest Releases
     carousels.push(
-      <LazyMediaCarousel
+      <MediaCarousel
         key="movie-latest"
         content={{ type: "latest", fallback: "nowPlaying" }}
         isTVShow={false}
         carouselRefs={carouselRefs}
         onShowDetails={handleShowDetails}
         moreContent
-        priority={carousels.length < 2}
       />,
     );
 
-    // 4K Releases
-    // carousels.push(
-    //   <LazyMediaCarousel
-    //     key="movie-4k"
-    //     content={{ type: "latest4k", fallback: "popular" }}
-    //     isTVShow={false}
-    //     carouselRefs={carouselRefs}
-    //     onShowDetails={handleShowDetails}
-    //     moreContent
-    //     priority={carousels.length < 2}
-    //   />,
-    // );
+    // Fixed provider rails — Netflix / Prime Video / Disney+
+    for (const provider of [NETFLIX, PRIME_VIDEO, DISNEY_PLUS]) {
+      carousels.push(
+        <MediaCarousel
+          key={`movie-provider-${provider.id}`}
+          content={{ type: "provider" }}
+          isTVShow={false}
+          carouselRefs={carouselRefs}
+          onShowDetails={handleShowDetails}
+          lockedProvider={provider}
+          titleOverride={provider.name}
+          moreContent
+        />,
+      );
+    }
 
     // Top Rated
     carousels.push(
-      <LazyMediaCarousel
+      <MediaCarousel
         key="movie-top-rated"
         content={{ type: "topRated" }}
         isTVShow={false}
         carouselRefs={carouselRefs}
         onShowDetails={handleShowDetails}
         moreContent
-        priority={carousels.length < 2}
       />,
     );
 
-    // Provider Movies
-    carousels.push(
-      <LazyMediaCarousel
-        key="movie-providers"
-        content={{ type: "provider" }}
-        isTVShow={false}
-        carouselRefs={carouselRefs}
-        onShowDetails={handleShowDetails}
-        showProviders
-        moreContent
-      />,
-    );
-
-    // Genre Movies
-    carousels.push(
-      <LazyMediaCarousel
-        key="movie-genres"
-        content={{ type: "genre" }}
-        isTVShow={false}
-        carouselRefs={carouselRefs}
-        onShowDetails={handleShowDetails}
-        showGenres
-        moreContent
-      />,
-    );
+    // Fixed genre rails — "Action movies", "Comedy movies", ...
+    for (const genre of MOVIE_GENRE_RAILS) {
+      carousels.push(
+        <MediaCarousel
+          key={`movie-genre-${genre.id}`}
+          content={{ type: "genre" }}
+          isTVShow={false}
+          carouselRefs={carouselRefs}
+          onShowDetails={handleShowDetails}
+          lockedGenre={genre}
+          titleOverride={`${genre.name} Movies`}
+          moreContent
+        />,
+      );
+    }
 
     return carousels;
   };
 
-  // Render TV Shows content with lazy loading
+  // Render TV Shows content — every rail renders eagerly (no lazy mount)
   const renderTVShowsContent = () => {
     const carousels = [];
 
     // TV Show Recommendations - only show if there are TV show progress items
     if (tvProgressItems.length > 0) {
       carousels.push(
-        <LazyMediaCarousel
+        <MediaCarousel
           key="tv-recommendations"
           content={{ type: "recommendations" }}
           isTVShow
@@ -171,121 +209,161 @@ export function DiscoverContent() {
           onShowDetails={handleShowDetails}
           moreContent
           showRecommendations
-          priority={carousels.length < 2} // First 2 carousels load immediately
         />,
       );
     }
 
+    // Top 10 TV Shows
+    carousels.push(
+      <MediaCarousel
+        key="tv-top10"
+        content={{ type: "top10", fallback: "popular" }}
+        isTVShow
+        carouselRefs={carouselRefs}
+        onShowDetails={handleShowDetails}
+        titleOverride={t("discover.carousel.title.top10Today")}
+        moreContent
+      />,
+    );
+
+    // Trending now
+    carousels.push(
+      <MediaCarousel
+        key="tv-trending"
+        content={{ type: "trending", fallback: "popular" }}
+        isTVShow
+        carouselRefs={carouselRefs}
+        onShowDetails={handleShowDetails}
+        titleOverride={t("discover.carousel.title.trending")}
+        moreContent
+      />,
+    );
+
     // On Air
     carousels.push(
-      <LazyMediaCarousel
+      <MediaCarousel
         key="tv-on-air"
         content={{ type: "latesttv", fallback: "onTheAir" }}
         isTVShow
         carouselRefs={carouselRefs}
         onShowDetails={handleShowDetails}
         moreContent
-        priority={carousels.length < 2}
       />,
     );
 
+    // New Shows — recently premiered series
+    carousels.push(
+      <MediaCarousel
+        key="tv-new-shows"
+        content={{ type: "newShows", fallback: "popular" }}
+        isTVShow
+        carouselRefs={carouselRefs}
+        onShowDetails={handleShowDetails}
+        titleOverride={t("discover.carousel.title.newShows")}
+        moreContent
+      />,
+    );
+
+    // Fixed provider rails — Netflix / Prime Video / Disney+
+    for (const provider of [NETFLIX, PRIME_VIDEO, DISNEY_PLUS]) {
+      carousels.push(
+        <MediaCarousel
+          key={`tv-provider-${provider.id}`}
+          content={{ type: "provider" }}
+          isTVShow
+          carouselRefs={carouselRefs}
+          onShowDetails={handleShowDetails}
+          lockedProvider={provider}
+          titleOverride={provider.name}
+          moreContent
+        />,
+      );
+    }
+
     // Top Rated
     carousels.push(
-      <LazyMediaCarousel
+      <MediaCarousel
         key="tv-top-rated"
         content={{ type: "topRated" }}
         isTVShow
         carouselRefs={carouselRefs}
         onShowDetails={handleShowDetails}
         moreContent
-        priority={carousels.length < 2}
       />,
     );
 
     // Popular
     carousels.push(
-      <LazyMediaCarousel
+      <MediaCarousel
         key="tv-popular"
         content={{ type: "popular" }}
         isTVShow
         carouselRefs={carouselRefs}
         onShowDetails={handleShowDetails}
         moreContent
-        priority={carousels.length < 2}
       />,
     );
 
-    // Provider TV Shows
-    carousels.push(
-      <LazyMediaCarousel
-        key="tv-providers"
-        content={{ type: "provider" }}
-        isTVShow
-        carouselRefs={carouselRefs}
-        onShowDetails={handleShowDetails}
-        showProviders
-        moreContent
-      />,
-    );
-
-    // Genre TV Shows
-    carousels.push(
-      <LazyMediaCarousel
-        key="tv-genres"
-        content={{ type: "genre" }}
-        isTVShow
-        carouselRefs={carouselRefs}
-        onShowDetails={handleShowDetails}
-        showGenres
-        moreContent
-      />,
-    );
+    // Fixed genre rails — "Drama TV", "Comedy TV", ...
+    for (const genre of TV_GENRE_RAILS) {
+      carousels.push(
+        <MediaCarousel
+          key={`tv-genre-${genre.id}`}
+          content={{ type: "genre" }}
+          isTVShow
+          carouselRefs={carouselRefs}
+          onShowDetails={handleShowDetails}
+          lockedGenre={genre}
+          titleOverride={`${genre.name} TV`}
+          moreContent
+        />,
+      );
+    }
 
     return carousels;
   };
 
-  // Render Anime content with lazy loading
+  // Render Anime content
   const renderAnimeContent = () => {
     return (
       <>
         {/* Trending Anime */}
-        <LazyAnimeCarousel
+        <AnimeMediaCarousel
           contentType="trending"
           carouselRefs={carouselRefs}
           onShowDetails={handleShowDetails}
-          priority
         />
 
         {/* Currently Airing */}
-        <LazyAnimeCarousel
+        <AnimeMediaCarousel
           contentType="airing"
           carouselRefs={carouselRefs}
           onShowDetails={handleShowDetails}
         />
 
         {/* Popular Anime */}
-        <LazyAnimeCarousel
+        <AnimeMediaCarousel
           contentType="popular"
           carouselRefs={carouselRefs}
           onShowDetails={handleShowDetails}
         />
 
         {/* Top Rated Anime */}
-        <LazyAnimeCarousel
+        <AnimeMediaCarousel
           contentType="topRated"
           carouselRefs={carouselRefs}
           onShowDetails={handleShowDetails}
         />
 
         {/* Upcoming Anime */}
-        <LazyAnimeCarousel
+        <AnimeMediaCarousel
           contentType="upcoming"
           carouselRefs={carouselRefs}
           onShowDetails={handleShowDetails}
         />
 
         {/* All-Time Popular */}
-        <LazyAnimeCarousel
+        <AnimeMediaCarousel
           contentType="allTimePopular"
           carouselRefs={carouselRefs}
           onShowDetails={handleShowDetails}
@@ -298,21 +376,19 @@ export function DiscoverContent() {
   const renderEditorPicksContent = () => {
     return (
       <>
-        <LazyMediaCarousel
+        <MediaCarousel
           content={{ type: "editorPicks" }}
           isTVShow={false}
           carouselRefs={carouselRefs}
           onShowDetails={handleShowDetails}
           moreContent
-          priority // Editor picks load immediately since they're the main content
         />
-        <LazyMediaCarousel
+        <MediaCarousel
           content={{ type: "editorPicks" }}
           isTVShow
           carouselRefs={carouselRefs}
           onShowDetails={handleShowDetails}
           moreContent
-          priority // Editor picks load immediately since they're the main content
         />
       </>
     );
@@ -326,25 +402,12 @@ export function DiscoverContent() {
       />
 
       <WideContainer ultraWide classNames="!px-0">
-        {/* Movies Tab */}
-        <div style={{ display: isMoviesTab ? "block" : "none" }}>
-          {renderMoviesContent()}
-        </div>
-
-        {/* TV Shows Tab */}
-        <div style={{ display: isTVShowsTab ? "block" : "none" }}>
-          {renderTVShowsContent()}
-        </div>
-
-        {/* Anime Tab */}
-        <div style={{ display: isAnimeTab ? "block" : "none" }}>
-          {renderAnimeContent()}
-        </div>
-
-        {/* Editor Picks Tab */}
-        <div style={{ display: isEditorPicksTab ? "block" : "none" }}>
-          {renderEditorPicksContent()}
-        </div>
+        {/* Only the active tab is mounted — switching tabs re-mounts its
+            rails, which then serve instantly from the in-memory TMDB cache */}
+        {isMoviesTab && renderMoviesContent()}
+        {isTVShowsTab && renderTVShowsContent()}
+        {isAnimeTab && renderAnimeContent()}
+        {isEditorPicksTab && renderEditorPicksContent()}
       </WideContainer>
 
       {/* View All Button */}

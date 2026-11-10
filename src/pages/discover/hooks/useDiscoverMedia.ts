@@ -73,7 +73,7 @@ export {
   TV_PROVIDERS,
 };
 
-export function useDiscoverOptions(mediaType: MediaType) {
+export function useDiscoverOptions(mediaType: MediaType, enabled = true) {
   const [genres, setGenres] = useState<Genre[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -84,6 +84,13 @@ export function useDiscoverOptions(mediaType: MediaType) {
   const providers = mediaType === "movie" ? MOVIE_PROVIDERS : TV_PROVIDERS;
 
   useEffect(() => {
+    // Only hit the genres endpoint when a genre rail actually needs it —
+    // avoids ~20 identical duplicate requests when many carousels mount.
+    if (!enabled) {
+      setGenres([]);
+      return;
+    }
+
     const fetchGenres = async () => {
       setIsLoading(true);
       setError(null);
@@ -103,7 +110,7 @@ export function useDiscoverOptions(mediaType: MediaType) {
     };
 
     fetchGenres();
-  }, [mediaType, formattedLanguage]);
+  }, [mediaType, formattedLanguage, enabled]);
 
   return {
     genres,
@@ -507,6 +514,32 @@ export function useDiscoverMedia({
             setSectionTitle(t("discover.carousel.title.inCinemas"));
           } else {
             throw new Error("nowPlaying is only available for movies");
+          }
+          break;
+
+        case "trending":
+          data = await fetchTMDBMedia(`/trending/${mediaType}/day`);
+          setSectionTitle(t("discover.carousel.title.trending"));
+          break;
+
+        case "newShows":
+          if (mediaType === "tv") {
+            // Shows that premiered recently — stand-in for Netflix-style
+            // "new seasons / new on TV" rails.
+            const since = new Date(
+              Date.now() - 120 * 24 * 60 * 60 * 1000,
+            )
+              .toISOString()
+              .slice(0, 10);
+            data = await fetchTMDBMedia("/discover/tv", {
+              sort_by: "popularity.desc",
+              "first_air_date.gte": since,
+              "vote_count.gte": 10,
+              include_adult: "false",
+            });
+            setSectionTitle(t("discover.carousel.title.newShows"));
+          } else {
+            throw new Error("newShows is only available for TV shows");
           }
           break;
 

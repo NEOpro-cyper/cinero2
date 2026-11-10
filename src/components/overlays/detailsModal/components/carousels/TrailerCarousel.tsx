@@ -90,7 +90,8 @@ export function TrailerCarousel({
                   src={thumbnailUrl}
                   alt={video.name}
                   className="h-full w-full object-cover"
-                  loading="lazy"
+                  loading="eager"
+                  decoding="async"
                 />
                 <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-transparent" />
                 <div className="absolute top-3 left-3 right-3">

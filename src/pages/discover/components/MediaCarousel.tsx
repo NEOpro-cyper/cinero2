@@ -11,7 +11,9 @@ import { Flare } from "@/components/utils/Flare";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import {
   DiscoverContentType,
+  Genre,
   MediaType,
+  Provider,
   useDiscoverMedia,
   useDiscoverOptions,
 } from "@/pages/discover/hooks/useDiscoverMedia";
@@ -38,6 +40,12 @@ interface MediaCarouselProps {
   showProviders?: boolean;
   showGenres?: boolean;
   showRecommendations?: boolean;
+  /** Lock the rail to one fixed provider (no switcher UI) — e.g. "Netflix" */
+  lockedProvider?: Provider;
+  /** Lock the rail to one fixed genre (no switcher UI) — e.g. "Action movies" */
+  lockedGenre?: Genre;
+  /** Replace the auto-generated section heading */
+  titleOverride?: string;
 }
 
 function MoreCard({ link }: { link: string }) {
@@ -82,6 +90,9 @@ export function MediaCarousel({
   showProviders = false,
   showGenres = false,
   showRecommendations = false,
+  lockedProvider,
+  lockedGenre,
+  titleOverride,
 }: MediaCarouselProps) {
   const { t } = useTranslation();
   const { width: windowWidth } = useWindowSize();
@@ -90,10 +101,18 @@ export function MediaCarousel({
   const browser = !!window.chrome;
 
   // State for selected options
-  const [selectedProviderId, setSelectedProviderId] = useState<string>("");
-  const [selectedProviderName, setSelectedProviderName] = useState<string>("");
-  const [selectedGenreId, setSelectedGenreId] = useState<string>("");
-  const [selectedGenreName, setSelectedGenreName] = useState<string>("");
+  const [selectedProviderId, setSelectedProviderId] = useState<string>(
+    lockedProvider?.id ?? "",
+  );
+  const [selectedProviderName, setSelectedProviderName] = useState<string>(
+    lockedProvider?.name ?? "",
+  );
+  const [selectedGenreId, setSelectedGenreId] = useState<string>(
+    lockedGenre?.id?.toString() ?? "",
+  );
+  const [selectedGenreName, setSelectedGenreName] = useState<string>(
+    lockedGenre?.name ?? "",
+  );
   const [selectedRecommendationId, setSelectedRecommendationId] =
     useState<string>("");
   const [selectedRecommendationTitle, setSelectedRecommendationTitle] =
@@ -102,9 +121,13 @@ export function MediaCarousel({
     null,
   );
 
-  // Get available providers and genres
+  // Get available providers and genres (genres only fetched when a
+  // switchable genre rail actually needs them)
   const mediaType: MediaType = isTVShow ? "tv" : "movie";
-  const { providers, genres } = useDiscoverOptions(mediaType);
+  const { providers, genres } = useDiscoverOptions(
+    mediaType,
+    showGenres && !lockedGenre,
+  );
 
   // Get progress items for recommendations
   const progressItems = useProgressStore((state) => state.items);
@@ -127,7 +150,10 @@ export function MediaCarousel({
   }, []);
 
   // Get related buttons based on type
+  const isSwitchable =
+    (showProviders && !lockedProvider) || (showGenres && !lockedGenre);
   const relatedButtons = React.useMemo(() => {
+    if (!isSwitchable) return undefined;
     if (showProviders) {
       return providers.map((p) => ({ id: p.id, name: p.name }));
     }
@@ -135,10 +161,12 @@ export function MediaCarousel({
       return genres.map((g) => ({ id: g.id.toString(), name: g.name }));
     }
     return undefined;
-  }, [showProviders, showGenres, providers, genres]);
+  }, [isSwitchable, showProviders, showGenres, providers, genres]);
 
-  // Set initial provider/genre selection
+  // Set initial provider/genre selection (skipped for locked rails —
+  // they start pre-selected via useState initialisers)
   useEffect(() => {
+    if (lockedProvider || lockedGenre) return;
     if (showProviders && providers.length > 0 && !selectedProviderId) {
       handleProviderChange(providers[0].id, providers[0].name);
     }
@@ -146,6 +174,8 @@ export function MediaCarousel({
       handleGenreChange(genres[0].id.toString(), genres[0].name);
     }
   }, [
+    lockedProvider,
+    lockedGenre,
     showProviders,
     showGenres,
     providers,
@@ -191,18 +221,32 @@ export function MediaCarousel({
     content.type,
   ]);
 
+  // Force the correct content type for locked rails even before the
+  // state initialisers propagate through the memo above
+  const effectiveContentType: DiscoverContentType = lockedProvider
+    ? "provider"
+    : lockedGenre
+      ? "genre"
+      : (contentType as DiscoverContentType);
+
   // Fetch media using our hook
-  const { media, sectionTitle, actualContentType, error, isLoading } =
-    useDiscoverMedia({
-      contentType,
-      mediaType,
-      id: selectedProviderId || selectedGenreId || selectedRecommendationId,
-      fallbackType: content.fallback,
-      genreName: selectedGenreName,
-      providerName: selectedProviderName,
-      mediaTitle: selectedRecommendationTitle,
-      isCarouselView: true,
-    });
+  const {
+    media,
+    sectionTitle: fetchedTitle,
+    actualContentType,
+    error,
+    isLoading,
+  } = useDiscoverMedia({
+    contentType: effectiveContentType,
+    mediaType,
+    id: selectedProviderId || selectedGenreId || selectedRecommendationId,
+    fallbackType: content.fallback,
+    genreName: selectedGenreName,
+    providerName: selectedProviderName,
+    mediaTitle: selectedRecommendationTitle,
+    isCarouselView: true,
+  });
+  const sectionTitle = titleOverride ?? fetchedTitle;
 
   // Hide section if there's an error or no content (after loading is complete)
   const shouldHide = !isLoading && (error || media.length === 0);
@@ -308,6 +352,8 @@ export function MediaCarousel({
     actualContentType,
   ]);
 
+  const showMoreLink = moreContent && !!generatedMoreLink;
+
   // Hide the entire section if there's an error or no content
   if (shouldHide) {
     return null;
@@ -405,7 +451,7 @@ export function MediaCarousel({
                 </div>
               )}
           </div>
-          {moreContent && (
+          {showMoreLink && (
             <Link
               to={generatedMoreLink}
               onClick={handleMoreClick}
@@ -540,7 +586,7 @@ export function MediaCarousel({
                   </div>
                 ))}
 
-          {moreContent && generatedMoreLink && (
+          {showMoreLink && generatedMoreLink && (
             <MoreCard link={generatedMoreLink} />
           )}
 
