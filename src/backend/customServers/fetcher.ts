@@ -259,7 +259,7 @@ export async function fetchCustomServerStream(
     }
   }
 
-  const stream = adaptResponse(server.responseType, body);
+  const stream = adaptResponse(server.responseType, body, server.base);
   if (!stream) {
     throw new Error(
       `Custom server "${server.name}" (${server.responseType ?? "auto"}) returned no usable stream`,

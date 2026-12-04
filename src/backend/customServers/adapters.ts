@@ -1270,6 +1270,189 @@ function adaptRiko(json: any): NormalizedStream | undefined {
   return hlsFromUrl(url, { captions, label: "Nyx" });
 }
 
+/**
+ * `play4u` — Play4U API (Tiddle).
+ * Response shape (from the cinextream reference implementation):
+ *   { ok, type, title, stream: { m3u8, thumbs_vtt, thumbs_sprite,
+ *     stream_id }, languages, qualities }
+ * Single HLS m3u8 — play stream.m3u8.
+ */
+function adaptPlay4u(json: any): NormalizedStream | undefined {
+  if (!json || typeof json !== "object" || json.ok === false) return undefined;
+  const url = json?.stream?.m3u8;
+  if (!looksLikeUrl(url)) return undefined;
+  return hlsFromUrl(url, { label: json?.title });
+}
+
+/**
+ * `multimovies` — MultiMovies API (Viking, Fmax).
+ * Response shape (from the cinextream reference implementation):
+ *   { ok, servers: [{ platform, name, provider, ok, host, hls,
+ *     file_title }] }
+ * Play the first ok entry's hls (HLS m3u8).
+ */
+function adaptMultimovies(json: any): NormalizedStream | undefined {
+  if (!json || typeof json !== "object" || json.ok === false) return undefined;
+  const servers: any[] = Array.isArray(json.servers) ? json.servers : [];
+  const winner = servers.find(
+    (s) => s && s.ok !== false && looksLikeUrl(s?.hls),
+  );
+  if (!winner) return undefined;
+  return hlsFromUrl(winner.hls, { label: winner.name ?? winner.file_title });
+}
+
+/**
+ * `vidly` — Vidly API (Siddle / edge — also covers prism-style
+ * multi-language variants).
+ * Response shape (from the cinextream reference implementation):
+ *   { streams: [{ url, type: "hls", quality, language, label }],
+ *     subtitles: [{ url, lang, label }] }
+ * Streams are grouped per language (English preferred), each group
+ * sorted best-quality first; the best variant of the active language
+ * is played. Top-level subtitles feed the caption menu (English
+ * default).
+ */
+function adaptVidly(json: any): NormalizedStream | undefined {
+  if (!json || typeof json !== "object") return undefined;
+  const streams: any[] = Array.isArray(json.streams)
+    ? json.streams.filter((s: any) => s && looksLikeUrl(s?.url))
+    : [];
+  if (!streams.length) return undefined;
+
+  const captions: NormalizedCaption[] = (Array.isArray(json.subtitles)
+    ? json.subtitles
+    : []
+  )
+    .map((s: any, i: number): NormalizedCaption | undefined => {
+      if (!looksLikeUrl(s?.url)) return undefined;
+      return {
+        id: `vidly-cap-${i}`,
+        language: String(s?.lang ?? s?.label ?? "und"),
+        url: s.url,
+        display: s?.label ?? s?.lang,
+        isDefault: /^english/i.test(String(s?.lang ?? s?.label ?? "")),
+      };
+    })
+    .filter((c: any): c is NormalizedCaption => !!c);
+
+  // Group per language (language ?? label), English first.
+  const groups = new Map<
+    string,
+    { label: string; variants: { url: string; quality: unknown }[] }
+  >();
+  for (const s of streams) {
+    const label = String(s.language ?? s.label ?? "Default").trim() || "Default";
+    const key = label.toLowerCase();
+    if (!groups.has(key)) groups.set(key, { label, variants: [] });
+    groups.get(key)!.variants.push({ url: s.url, quality: s.quality });
+  }
+
+  const sorted = [...groups.entries()].sort(([a], [b]) => {
+    if (a === "english") return -1;
+    if (b === "english") return 1;
+    return 0;
+  });
+  const active = sorted[0]?.[1];
+  if (!active) return undefined;
+
+  // Best-quality variant of the active language.
+  const best = [...active.variants].sort(
+    (a, b) => qualityRank(b.quality) - qualityRank(a.quality),
+  )[0];
+  if (!best?.url) return undefined;
+  return hlsFromUrl(best.url, { captions, label: active.label });
+}
+
+/**
+ * `vimo` — Vimo API (Miso / Weyland, Vimo / Prometheus).
+ * Response shape (from the cinextream reference implementation):
+ *   { servers: [{ name, status, sources: [{ url, type, quality,
+ *     language, label, subtitles: [{ url, lang, label }] }] }],
+ *     sources: [...same fields...], encrypted }
+ * Play the servers[] group's sources (top-level sources[] fallback).
+ * Subtitle URLs can be host-relative ('/media/...') — resolved against
+ * the server base URL (passed via `baseUrl`).
+ */
+function adaptVimo(json: any, baseUrl?: string): NormalizedStream | undefined {
+  if (!json || typeof json !== "object") return undefined;
+
+  const serverGroups: any[] = Array.isArray(json.servers) ? json.servers : [];
+  const group = serverGroups.find(
+    (s: any) => s && s.status !== "error" && Array.isArray(s?.sources) && s.sources.length,
+  );
+  const sources: any[] = group ? group.sources : Array.isArray(json.sources) ? json.sources : [];
+  if (!sources.length) return undefined;
+
+  const rawCaps: any[] = sources[0]?.subtitles ?? [];
+  const captions: NormalizedCaption[] = rawCaps
+    .map((t: any, i: number): NormalizedCaption | undefined => {
+      let u = String(t?.url ?? "");
+      if (!u) return undefined;
+      // host-relative subtitle path → resolve against the server base
+      if (u.startsWith("/") && baseUrl) u = `${baseUrl}${u}`;
+      if (!looksLikeUrl(u)) return undefined;
+      return {
+        id: `vimo-cap-${i}`,
+        language: String(t?.lang ?? t?.language ?? "und"),
+        url: u,
+        display: t?.label ?? t?.lang,
+        isDefault: /^english/i.test(String(t?.lang ?? t?.label ?? "")),
+      };
+    })
+    .filter((c: any): c is NormalizedCaption => !!c);
+
+  return fromRawSources(
+    sources.map((s: any) => ({
+      url: s?.url,
+      quality: s?.quality,
+      language: s?.language,
+      type: s?.type,
+      label: s?.label ?? s?.name,
+    })).filter((r: RawSource) => looksLikeUrl(r.url)),
+    captions,
+  );
+}
+
+/**
+ * `skycdn` — Skycdn API.
+ * Response shape (from the cinextream reference implementation):
+ *   { ok, type, id, title, languages: [...], sources: { "Hindi": url,
+ *     "English": url, ... } }
+ * One direct MP4 per language — English default. The cinextream player
+ * appends '#.mp4' so the pseudo-extension marks the URL as MP4; we do
+ * the same so the player treats it as a direct file.
+ */
+function adaptSkycdn(json: any): NormalizedStream | undefined {
+  if (!json || typeof json !== "object" || json.ok === false) return undefined;
+  const sources = json?.sources;
+  if (!sources || typeof sources !== "object") return undefined;
+
+  const keys: string[] = [];
+  const seen = new Set<string>();
+  for (const lang of Array.isArray(json.languages) ? json.languages : []) {
+    const k = String(lang ?? "").trim();
+    if (k && isString(sources[k]) && !seen.has(k.toLowerCase())) {
+      seen.add(k.toLowerCase());
+      keys.push(k);
+    }
+  }
+  for (const k of Object.keys(sources)) {
+    if (isString(sources[k]) && !seen.has(k.toLowerCase())) {
+      seen.add(k.toLowerCase());
+      keys.push(k);
+    }
+  }
+  if (!keys.length) return undefined;
+
+  const active =
+    keys.find((k) => k.toLowerCase() === "english") ?? keys[0]!;
+  const url = `${sources[active]}#.mp4`;
+  return fileFromQualities(
+    [{ quality: normalizeQuality(json?.quality ?? "1080p"), url, type: "mp4" }],
+    { label: active },
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /*  dispatcher                                                         */
 /* ------------------------------------------------------------------ */
@@ -1277,6 +1460,7 @@ function adaptRiko(json: any): NormalizedStream | undefined {
 export function adaptResponse(
   responseType: string | undefined,
   body: unknown,
+  baseUrl?: string,
 ): NormalizedStream | undefined {
   switch (responseType) {
     case "opstream":
@@ -1328,6 +1512,16 @@ export function adaptResponse(
       return adaptNova(body);
     case "riko":
       return adaptRiko(body);
+    case "play4u":
+      return adaptPlay4u(body);
+    case "multimovies":
+      return adaptMultimovies(body);
+    case "vidly":
+      return adaptVidly(body);
+    case "vimo":
+      return adaptVimo(body, baseUrl);
+    case "skycdn":
+      return adaptSkycdn(body);
     default:
       // Unknown responseType — try a series of fallbacks.
       return (

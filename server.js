@@ -106,31 +106,26 @@ const STREAMING_PROXY_ROUTES = [
   { prefix: "/api/ext/kronos/",  upstream: process.env.ANIVEXA_UPSTREAM     || "https://anivexa.45.43.92.254.sslip.io" },
   // Nyx (reanime path family) — same anivexa upstream as Kronos
   { prefix: "/api/ext/nyx/",     upstream: process.env.ANIVEXA_UPSTREAM     || "https://anivexa.45.43.92.254.sslip.io" },
-  // Olympus — vidlink-own upstream
-  { prefix: "/api/ext/olympus/", upstream: process.env.VIDLINK_UPSTREAM     || "https://vidlink-own.45.43.92.254.sslip.io" },
-  // Zeus (?server=1) + Triton (?server=2) — vidfast upstream
-  { prefix: "/api/ext/zeus/",    upstream: process.env.VIDFAST_UPSTREAM     || "https://vidfast.45.43.92.254.sslip.io" },
-  { prefix: "/api/ext/triton/",  upstream: process.env.VIDFAST_UPSTREAM     || "https://vidfast.45.43.92.254.sslip.io" },
-  // Ares (?server=miami) — movy upstream
-  { prefix: "/api/ext/ares/",    upstream: process.env.MOVY_UPSTREAM        || "https://movy-bz.45.43.92.254.sslip.io" },
-  // Chimera [Multi] (plays BigBang only) — vidrift resolver upstream
-  { prefix: "/api/ext/chimera/", upstream: process.env.CIPHER_UPSTREAM      || "https://w7ooimb6vul9vcus77l7yf68.45.43.92.254.sslip.io" },
-  // Helios (?server=1) — xpass upstream
-  { prefix: "/api/ext/helios/",  upstream: process.env.XPASS_UPSTREAM       || "https://xpass-api.45.43.92.254.sslip.io" },
-  // Hermes (embek endpoint) — atlantic / cinetaro CDN upstream
-  { prefix: "/api/ext/hermes/",  upstream: process.env.CINETAROCDN_UPSTREAM || "https://atlantic.speedoflight.buzz" },
-  // Talos (?server=orion) — vidrock upstream
-  { prefix: "/api/ext/talos/",   upstream: process.env.VIDROCK_UPSTREAM     || "https://vidrock.speedoflight.buzz" },
-  // Hydra — vidnest upstream
-  { prefix: "/api/ext/hydra/",   upstream: process.env.NEST_UPSTREAM        || "https://upwvbg9nirhd0qn76tid7ces.45.43.92.254.sslip.io" },
-  // Athena — movies-api (vidora) upstream
-  { prefix: "/api/ext/athena/",  upstream: process.env.VIDORA_UPSTREAM      || "https://movies-api.45.43.92.254.sslip.io" },
-  // ── Disabled legacy routes (kept for reference) ──
-//  { prefix: "/api/ext/hable/",       upstream: process.env.HABLE_UPSTREAM       || "https://w7ooimb6vul9vcus77l7yf68.45.43.92.254.sslip.io" },
-//  { prefix: "/api/ext/lordflix/",    upstream: process.env.LORDFLIX_UPSTREAM    || "https://lordflix.speedoflight.buzz" },
-//  { prefix: "/api/ext/bingr/",       upstream: process.env.BINGR_UPSTREAM       || "https://r420jyawtqacmm8bfuychtuv.45.43.92.254.sslip.io" },
-//  { prefix: "/api/ext/aether/",      upstream: process.env.AETHER_UPSTREAM      || "https://aether-api.45.43.92.254.sslip.io" },
-// { prefix: "/api/ext/opstream/",    upstream: process.env.OPSTREAM_UPSTREAM    || "https://popcorn.speedoflight.buzz" },
+  // ── Movie/Show servers (ported from cinextream-encypted) ─────────
+  // Helix + Kira (?server=nova / Lyra) — vidrock upstream
+  { prefix: "/api/ext/helix/",   upstream: process.env.VIDROCK_UPSTREAM     || "https://vidrock.speedoflight.buzz" },
+  { prefix: "/api/ext/kira/",    upstream: process.env.VIDROCK_UPSTREAM     || "https://vidrock.speedoflight.buzz" },
+  // Tiddle — play4u upstream
+  { prefix: "/api/ext/tiddle/",  upstream: process.env.PLAY4U_UPSTREAM      || "https://play4u.45.43.92.254.sslip.io" },
+  // Viking (?server=vs) + Fmax (?server=td) — multimovies upstream
+  { prefix: "/api/ext/viking/",  upstream: process.env.MULTIMOVIES_UPSTREAM || "https://multimovies-main.45.43.92.254.sslip.io" },
+  { prefix: "/api/ext/fmax/",    upstream: process.env.MULTIMOVIES_UPSTREAM || "https://multimovies-main.45.43.92.254.sslip.io" },
+  // Siddle (server=edge) — vidly upstream
+  { prefix: "/api/ext/siddle/",  upstream: process.env.VIDLY_UPSTREAM       || "https://vidly.45.43.92.254.sslip.io" },
+  // Miso (server=vault) + Vimo (server=astra) — vimo upstream
+  { prefix: "/api/ext/miso/",    upstream: process.env.VIMO_UPSTREAM        || "https://vimo.45.43.92.254.sslip.io" },
+  { prefix: "/api/ext/vimo/",    upstream: process.env.VIMO_UPSTREAM        || "https://vimo.45.43.92.254.sslip.io" },
+  // Skycdn — skyraj upstream
+  { prefix: "/api/ext/skycdn/",  upstream: process.env.SKYCDN_UPSTREAM      || "https://skyraj.45.43.92.254.sslip.io" },
+  // Eternal (?server=1) — xpass upstream
+  { prefix: "/api/ext/eternal/", upstream: process.env.XPASS_UPSTREAM       || "https://xpass-api.45.43.92.254.sslip.io" },
+  // Rimora — vidnest upstream
+  { prefix: "/api/ext/rimora/",  upstream: process.env.NEST_UPSTREAM        || "https://upwvbg9nirhd0qn76tid7ces.45.43.92.254.sslip.io" },
 ];
 
 // ── Rotating proxy (generic tunnel for rate-limited upstreams) ───
