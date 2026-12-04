@@ -3,7 +3,8 @@
 
   <head>
     <meta charset="utf-8" />
-<script defer src="https://umami.speedoflight.buzz/script.js" data-website-id="b2c12f07-e74d-4e5c-bfd0-687d6c4cd455"></script>
+<!-- Analytics: async so a dead/hanging analytics server can never delay app boot (defer would block the module script, ~38s stall when the host times out) -->
+<script async src="https://umami.speedoflight.buzz/script.js" data-website-id="b2c12f07-e74d-4e5c-bfd0-687d6c4cd455"></script>
     <link rel="icon" href="/favicon.ico?v=2" />
     <meta itemprop="image" content="/android-chrome-192x192.png?v=2" />
     <!-- <meta property="og:image" content="/android-chrome-192x192.png?v=2"> -->
