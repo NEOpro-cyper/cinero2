@@ -11,8 +11,8 @@
  *    base       — Server API base URL. Use a RELATIVE /api/ext/... URL
  *                 so the browser never sees the real upstream host —
  *                 server.js reverse-proxies it to the real server.
- *                 Request paths use your SERVER NAMES (/api/ext/olympus/,
- *                 /api/ext/zeus/, …) — never upstream service names — so
+ *                 Request paths use your SERVER NAMES (/api/ext/astro/,
+ *                 /api/ext/cobalt/, …) — never upstream service names — so
  *                 the network tab only shows neutral names. server.js
  *                 maps each prefix to the real upstream host. The actual
  *                 sub-path + query are additionally encrypted into
@@ -178,107 +178,108 @@ const SERVERS: ServerConfig[] = [
   },
 
   // ══════════════════════════════════════════════════════════════
-  //  Movie / Show servers (ported from cinextream-encypted)
+  //  Movie / Show servers (upstreams from cinextream-encypted,
+  //  re-branded with local display names)
   //  Failover order matches the cinextream reference player.
   // ══════════════════════════════════════════════════════════════
 
-  // ── Helix (VidRock, server=nova — HLS) ──
+  // ── Astro (VidRock, server=nova — HLS) ──
   {
-    name: "Helix",
-    base: "/api/ext/helix",
-    path: "/api/ext/helix/api/movie/{id}?server=nova&worker=1&data=en",
+    name: "Astro",
+    base: "/api/ext/astro",
+    path: "/api/ext/astro/api/movie/{id}?server=nova&worker=1&data=en",
     tvPath:
-      "/api/ext/helix/api/tv/{id}/{season}/{episode}?server=nova&worker=1&data=en",
+      "/api/ext/astro/api/tv/{id}/{season}/{episode}?server=nova&worker=1&data=en",
     responseType: "sources",
     quality: "1080p",
     timeout: 15000,
     mediaTypes: ["movie", "show"],
   },
 
-  // ── Tiddle (Play4U — single HLS m3u8) ──
+  // ── Cobalt (Play4U — single HLS m3u8) ──
   // { ok, type, title, stream: { m3u8, thumbs_vtt, thumbs_sprite,
   //   stream_id }, languages, qualities } → play stream.m3u8
   {
-    name: "Tiddle",
-    base: "/api/ext/tiddle",
-    path: "/api/ext/tiddle/api/movie/{id}?worker=1&data=en",
+    name: "Cobalt",
+    base: "/api/ext/cobalt",
+    path: "/api/ext/cobalt/api/movie/{id}?worker=1&data=en",
     tvPath:
-      "/api/ext/tiddle/api/tv/{id}/{season}/{episode}?worker=1&data=en",
+      "/api/ext/cobalt/api/tv/{id}/{season}/{episode}?worker=1&data=en",
     responseType: "play4u",
     timeout: 15000,
     mediaTypes: ["movie", "show"],
   },
 
-  // ── Viking (MultiMovies, server=vs) ──
+  // ── Drift (MultiMovies, server=vs) ──
   // { ok, servers: [{ platform, name, provider, ok, host, hls,
   //   file_title }] } → first ok entry's hls (HLS m3u8)
   {
-    name: "Viking",
-    base: "/api/ext/viking",
-    path: "/api/ext/viking/api/movie/{id}?server=vs&worker=1&data=en",
+    name: "Drift",
+    base: "/api/ext/drift",
+    path: "/api/ext/drift/api/movie/{id}?server=vs&worker=1&data=en",
     tvPath:
-      "/api/ext/viking/api/tv/{id}/{season}/{episode}?server=vs&worker=1&data=en",
+      "/api/ext/drift/api/tv/{id}/{season}/{episode}?server=vs&worker=1&data=en",
     responseType: "multimovies",
     timeout: 15000,
     mediaTypes: ["movie", "show"],
   },
 
-  // ── Fmax (MultiMovies, server=td) ──
+  // ── Ember (MultiMovies, server=td) ──
   {
-    name: "Fmax",
-    base: "/api/ext/fmax",
-    path: "/api/ext/fmax/api/movie/{id}?server=td&worker=1&data=en",
+    name: "Ember",
+    base: "/api/ext/ember",
+    path: "/api/ext/ember/api/movie/{id}?server=td&worker=1&data=en",
     tvPath:
-      "/api/ext/fmax/api/tv/{id}/{season}/{episode}?server=td&worker=1&data=en",
+      "/api/ext/ember/api/tv/{id}/{season}/{episode}?server=td&worker=1&data=en",
     responseType: "multimovies",
     timeout: 15000,
     mediaTypes: ["movie", "show"],
   },
 
-  // ── Kira (VidRock, server=Lyra — HLS) ──
+  // ── Flux (VidRock, server=Lyra — HLS) ──
   {
-    name: "Kira",
-    base: "/api/ext/kira",
-    path: "/api/ext/kira/api/movie/{id}?server=Lyra&worker=1&data=en",
+    name: "Flux",
+    base: "/api/ext/flux",
+    path: "/api/ext/flux/api/movie/{id}?server=Lyra&worker=1&data=en",
     tvPath:
-      "/api/ext/kira/api/tv/{id}/{season}/{episode}?server=Lyra&worker=1&data=en",
+      "/api/ext/flux/api/tv/{id}/{season}/{episode}?server=Lyra&worker=1&data=en",
     responseType: "sources",
     quality: "1080p",
     timeout: 15000,
     mediaTypes: ["movie", "show"],
   },
 
-  // ── Siddle (Vidly Edge — HLS, top-level subtitles) ──
+  // ── Garnet (Vidly Edge — HLS, top-level subtitles) ──
   // { streams: [{ url (hls), quality, language, label }],
   //   subtitles: [{ url, lang, label }] }
   {
-    name: "Siddle",
-    base: "/api/ext/siddle",
-    path: "/api/ext/siddle/api/movie/{id}?server=edge&worker=1&data=en",
+    name: "Garnet",
+    base: "/api/ext/garnet",
+    path: "/api/ext/garnet/api/movie/{id}?server=edge&worker=1&data=en",
     tvPath:
-      "/api/ext/siddle/api/tv/{id}/{season}/{episode}?server=edge&worker=1&data=en",
+      "/api/ext/garnet/api/tv/{id}/{season}/{episode}?server=edge&worker=1&data=en",
     responseType: "vidly",
     timeout: 15000,
     mediaTypes: ["movie", "show"],
   },
 
-  // ── Miso (Vimo — Weyland, server=vault — movie 1080p HLS) ──
+  // ── Halo (Vimo — Weyland, server=vault — movie 1080p HLS) ──
   // Vault upstream is movie-only today (TV reports "not available for
   // this title"); tvPath stays wired — the failover chain skips it
   // when the API returns no source.
   {
-    name: "Miso",
-    base: "/api/ext/miso",
-    path: "/api/ext/miso/api/movie/{id}?server=vault&worker=1&data=en",
+    name: "Halo",
+    base: "/api/ext/halo",
+    path: "/api/ext/halo/api/movie/{id}?server=vault&worker=1&data=en",
     tvPath:
-      "/api/ext/miso/api/tv/{id}/{season}/{episode}?server=vault&worker=1&data=en",
+      "/api/ext/halo/api/tv/{id}/{season}/{episode}?server=vault&worker=1&data=en",
     responseType: "vimo",
     quality: "1080p",
     timeout: 15000,
     mediaTypes: ["movie", "show"],
   },
 
-  // ── Vimo (Vimo — Prometheus, server=astra) ──
+  // ── Ion (Vimo — Prometheus, server=astra) ──
   // { servers: [{ name, status, sources: [{ url, type, quality,
   //   language, label, subtitles: [{ url, lang, label }] }] }],
   //   sources: [...same fields...], encrypted }
@@ -286,50 +287,50 @@ const SERVERS: ServerConfig[] = [
   // Subtitle URLs can be host-relative ('/media/...') — resolved
   // against the server base by the "vimo" adapter.
   {
-    name: "Vimo",
-    base: "/api/ext/vimo",
-    path: "/api/ext/vimo/api/movie/{id}?server=astra&worker=1&data=en",
+    name: "Ion",
+    base: "/api/ext/ion",
+    path: "/api/ext/ion/api/movie/{id}?server=astra&worker=1&data=en",
     tvPath:
-      "/api/ext/vimo/api/tv/{id}/{season}/{episode}?server=astra&worker=1&data=en",
+      "/api/ext/ion/api/tv/{id}/{season}/{episode}?server=astra&worker=1&data=en",
     responseType: "vimo",
     timeout: 15000,
     mediaTypes: ["movie", "show"],
   },
 
-  // ── Skycdn — one direct MP4 per language (English default) ──
+  // ── Juno — one direct MP4 per language (English default) ──
   // { ok, type, id, title, languages: [...], sources: { "Hindi": url,
   //   "English": url, ... } }
   {
-    name: "Skycdn",
-    base: "/api/ext/skycdn",
-    path: "/api/ext/skycdn/api/movie/{id}?worker=1&data=en",
+    name: "Juno",
+    base: "/api/ext/juno",
+    path: "/api/ext/juno/api/movie/{id}?worker=1&data=en",
     tvPath:
-      "/api/ext/skycdn/api/tv/{id}/{season}/{episode}?worker=1&data=en",
+      "/api/ext/juno/api/tv/{id}/{season}/{episode}?worker=1&data=en",
     responseType: "skycdn",
     timeout: 20000,
     mediaTypes: ["movie", "show"],
   },
 
-  // ── Eternal (XPass, server=1) ──
+  // ── Krypton (XPass, server=1) ──
   // { sources: [{ file, type, label, server }], subtitles: "https://...",
   //   selectedServer }
   {
-    name: "Eternal",
-    base: "/api/ext/eternal",
-    path: "/api/ext/eternal/movie/{id}?server=1&worker=1&data=en",
+    name: "Krypton",
+    base: "/api/ext/krypton",
+    path: "/api/ext/krypton/movie/{id}?server=1&worker=1&data=en",
     tvPath:
-      "/api/ext/eternal/tv/{id}/{season}/{episode}?server=1&worker=1&data=en",
+      "/api/ext/krypton/tv/{id}/{season}/{episode}?server=1&worker=1&data=en",
     responseType: "xpass",
     timeout: 15000,
     mediaTypes: ["movie", "show"],
   },
 
-  // ── Rimora (Vidnest) ──
+  // ── Lumen (Vidnest) ──
   {
-    name: "Rimora",
-    base: "/api/ext/rimora",
-    path: "/api/ext/rimora/api/movie/{id}?data=en",
-    tvPath: "/api/ext/rimora/api/tv/{id}/{season}/{episode}?data=en",
+    name: "Lumen",
+    base: "/api/ext/lumen",
+    path: "/api/ext/lumen/api/movie/{id}?data=en",
+    tvPath: "/api/ext/lumen/api/tv/{id}/{season}/{episode}?data=en",
     responseType: "vidnest",
     quality: "1080p",
     timeout: 15000,
